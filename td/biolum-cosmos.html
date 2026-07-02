@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>生物荧光 · 宇宙尘埃</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #020813;
+    }
+    canvas { display: block; touch-action: none; }
+    .hint {
+      position: fixed; top: 16px; right: 16px; z-index: 1;
+      font: 12px/1.5 system-ui, sans-serif;
+      color: rgba(0, 242, 254, 0.35);
+      letter-spacing: 0.1em;
+      pointer-events: none;
+      user-select: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="hint">移动鼠标 · 扰动荧光星云</div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.172.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+    import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+    import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+
+    // ============================================================
+    // CONFIG — 可调参数（中文注释）
+    // ============================================================
+    const CONFIG = {
+      count: 32000,             // 粒子数量（20000–50000，不足帧率时降低）
+      spreadX: 42,              // X 轴分布范围
+      spreadY: 28,              // Y 轴分布范围
+      spreadZ: 55,              // Z 轴纵深（景深关键）
+
+      noiseScale: 0.045,        // 噪声空间频率（越小褶皱越大）
+      noiseSpeed: 0.22,         // 噪声演化速度
+      waveAmp: 3.2,             // 流体波动幅度
+
+      sizeNear: 2.5,            // 前景（近摄像机）粒子尺寸
+      sizeMid: 1.8,             // 中景粒子尺寸
+      sizeFar: 0.3,             // 背景粒子尺寸
+
+      mouseRadius: 8,           // 鼠标力场半径（世界坐标）
+      mouseStrength: 1.4,       // 排斥力强度（负值为吸引）
+      mouseLerp: 0.07,          // 鼠标坐标平滑
+
+      parallaxStrength: 0.18,   // 视角视差倾斜幅度
+      parallaxLerp: 0.04,       // 视差缓动
+
+      bloomEnabled: true,
+      bloomStrength: 0.55,
+      bloomRadius: 0.35,
+      bloomThreshold: 0.15,
+
+      cameraZ: 38,
+      dprMax: 1.5,
+    };
+
+    let scene, camera, renderer, composer;
+    let points, uniforms;
+    let targetParallax = { x: 0, y: 0 };
+    let currentParallax = { x: 0, y: 0 };
+
+    const pointer = { x: 0, y: 0, active: false };
+    const mouseWorld = new THREE.Vector3();
+    const mouseSmooth = new THREE.Vector3();
+    const mouseNDC = new THREE.Vector2();
+    const raycaster = new THREE.Raycaster();
+    const dragPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+
+    // ============================================================
+    // GLSL：3D Simplex Noise
+    // ============================================================
+    const GLSL_NOISE = /* glsl */ `
+      vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+      vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+      vec4 permute(vec4 x) { return mod289(((x * 34.0) + 1.0) * x); }
+      vec4 taylorInvSqrt(vec4 r) { return 1.79284291400159 - 0.85373472095314 * r; }
+
+      float snoise(vec3 v) {
+        const vec2 C = vec2(1.0 / 6.0, 1.0 / 3.0);
+        const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+        vec3 i = floor(v + dot(v, C.yyy));
+        vec3 x0 = v - i + dot(i, C.xxx);
+        vec3 g = step(x0.yzx, x0.xyz);
+        vec3 l = 1.0 - g;
+        vec3 i1 = min(g.xyz, l.zxy);
+        vec3 i2 = max(g.xyz, l.zxy);
+        vec3 x1 = x0 - i1 + C.xxx;
+        vec3 x2 = x0 - i2 + C.yyy;
+        vec3 x3 = x0 - D.yyy;
+        i = mod289(i);
+        vec4 p = permute(permute(permute(
+          i.z + vec4(0.0, i1.z, i2.z, 1.0))
+          + i.y + vec4(0.0, i1.y, i2.y, 1.0))
+          + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+        float n_ = 0.142857142857;
+        vec3 ns = n_ * D.wyz - D.xzx;
+        vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+        vec4 x_ = floor(j * ns.z);
+        vec4 y_ = floor(j - 7.0 * x_);
+        vec4 x = x_ * ns.x + ns.yyyy;
+        vec4 y = y_ * ns.x + ns.yyyy;
+        vec4 h = 1.0 - abs(x) - abs(y);
+        vec4 b0 = vec4(x.xy, y.xy);
+        vec4 b1 = vec4(x.zw, y.zw);
+        vec4 s0 = floor(b0) * 2.0 + 1.0;
+        vec4 s1 = floor(b1) * 2.0 + 1.0;
+        vec4 sh = -step(h, vec4(0.0));
+        vec4 a0 = b0.xzyw + s0.xzyw * sh.xxyy;
+        vec4 a1 = b1.xzyw + s1.xzyw * sh.zzww;
+        vec3 p0 = vec3(a0.xy, h.x);
+        vec3 p1 = vec3(a0.zw, h.y);
+        vec3 p2 = vec3(a1.xy, h.z);
+        vec3 p3 = vec3(a1.zw, h.w);
+        vec4 norm = taylorInvSqrt(vec4(dot(p0,p0), dot(p1,p1), dot(p2,p2), dot(p3,p3)));
+        p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
+        vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+        m = m * m;
+        return 42.0 * dot(m * m, vec4(dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3)));
+      }
+
+      vec3 flowNoise(vec3 p, float t) {
+        float n1 = snoise(p + vec3(t, t * 0.7, t * 0.4));
+        float n2 = snoise(p * 1.7 + vec3(t * 0.5, -t, t * 0.3));
+        float n3 = snoise(p * 0.8 + vec3(-t * 0.3, t * 0.6, t));
+        return vec3(n1, n2, n3);
+      }
+    `;
+
+    // ============================================================
+    // Canvas 渐变发光贴图
+    // ============================================================
+    function createGlowTexture(size = 64) {
+      const c = document.createElement("canvas");
+      c.width = c.height = size;
+      const g = c.getContext("2d");
+      const h = size / 2;
+      const grad = g.createRadialGradient(h, h, 0, h, h, h);
+      grad.addColorStop(0, "rgba(255,255,255,1)");
+      grad.addColorStop(0.12, "rgba(255,255,255,0.85)");
+      grad.addColorStop(0.35, "rgba(200,240,255,0.35)");
+      grad.addColorStop(0.65, "rgba(100,200,255,0.08)");
+      grad.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, size, size);
+      return new THREE.CanvasTexture(c);
+    }
+
+    // ============================================================
+    // 粒子几何：按 Z 分层，背景更密集
+    // ============================================================
+    function createGeometry() {
+      const count = CONFIG.count;
+      const positions = new Float32Array(count * 3);
+      const basePos = new Float32Array(count * 3);
+      const depthLayer = new Float32Array(count);
+      const phase = new Float32Array(count);
+
+      for (let i = 0; i < count; i++) {
+        // 背景粒子更多：pow 偏置使 z 分布略向前景聚集，同时保留远景
+        const layer = Math.pow(Math.random(), 0.55);
+        depthLayer[i] = layer;
+        phase[i] = Math.random() * Math.PI * 2;
+
+        const x = (Math.random() - 0.5) * CONFIG.spreadX * 2;
+        const y = (Math.random() - 0.5) * CONFIG.spreadY * 2;
+        const z = (layer - 0.5) * CONFIG.spreadZ;
+
+        basePos[i * 3] = x;
+        basePos[i * 3 + 1] = y;
+        basePos[i * 3 + 2] = z;
+        positions[i * 3] = x;
+        positions[i * 3 + 1] = y;
+        positions[i * 3 + 2] = z;
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute("aBasePos", new THREE.BufferAttribute(basePos, 3));
+      geo.setAttribute("aDepth", new THREE.BufferAttribute(depthLayer, 1));
+      geo.setAttribute("aPhase", new THREE.BufferAttribute(phase, 1));
+      return geo;
+    }
+
+    // ============================================================
+    // ShaderMaterial
+    // ============================================================
+    function createMaterial(glowMap) {
+      const vertexShader = /* glsl */ `
+        attribute vec3 aBasePos;
+        attribute float aDepth;
+        attribute float aPhase;
+
+        uniform float uTime;
+        uniform float uNoiseScale;
+        uniform float uNoiseSpeed;
+        uniform float uWaveAmp;
+        uniform float uMouseActive;
+        uniform vec3 uMouseWorld;
+        uniform float uMouseRadius;
+        uniform float uMouseStrength;
+        uniform float uSizeNear;
+        uniform float uSizeMid;
+        uniform float uSizeFar;
+        uniform float uPixelRatio;
+
+        varying float vDepth;
+        varying float vFocus;
+        varying float vAlpha;
+
+        ${GLSL_NOISE}
+
+        void main() {
+          vDepth = aDepth;
+          float t = uTime * uNoiseSpeed;
+
+          vec3 flow = flowNoise(aBasePos * uNoiseScale, t + aPhase * 0.01);
+          vec3 pos = aBasePos + flow * uWaveAmp;
+
+          // 丝绸褶皱：叠加低频大波浪
+          pos.x += sin(aBasePos.y * 0.08 + t * 1.2 + aPhase) * 0.8;
+          pos.y += cos(aBasePos.x * 0.07 + t * 0.9) * 0.6;
+          pos.z += sin(aBasePos.z * 0.06 + t * 0.7 + aPhase) * 0.5;
+
+          // 鼠标排斥（带弹性感：力与距离平方衰减）
+          if (uMouseActive > 0.5) {
+            vec3 diff = pos - uMouseWorld;
+            float dist = length(diff);
+            if (dist < uMouseRadius && dist > 0.001) {
+              float f = 1.0 - dist / uMouseRadius;
+              f = f * f;
+              pos += normalize(diff) * f * uMouseStrength;
+            }
+          }
+
+          vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
+          gl_Position = projectionMatrix * mvPos;
+
+          // 景深：近大远小（aDepth 0=远 1=近）
+          float size = mix(uSizeFar, uSizeNear, aDepth);
+          size = mix(size, uSizeMid, smoothstep(0.35, 0.55, aDepth) * (1.0 - smoothstep(0.55, 0.75, aDepth)));
+
+          // 焦点带：中景最清晰
+          vFocus = 1.0 - abs(aDepth - 0.52) * 2.2;
+          vFocus = clamp(vFocus, 0.0, 1.0);
+
+          // 前景略虚、远景略淡
+          vAlpha = mix(0.35, 0.95, aDepth);
+          vAlpha *= mix(0.5, 1.0, vFocus);
+          if (aDepth > 0.78) vAlpha *= 0.72;
+
+          float depthScale = 320.0 / max(-mvPos.z, 1.0);
+          gl_PointSize = size * uPixelRatio * depthScale;
+        }
+      `;
+
+      const fragmentShader = /* glsl */ `
+        uniform sampler2D map;
+
+        varying float vDepth;
+        varying float vFocus;
+        varying float vAlpha;
+
+        void main() {
+          vec4 tex = texture2D(map, gl_PointCoord);
+          if (tex.a < 0.005) discard;
+
+          // 青 / Teal 霓虹 + 微弱白光核心
+          vec3 cyan = vec3(0.0, 0.95, 0.99);
+          vec3 teal = vec3(0.31, 0.67, 0.99);
+          vec3 white = vec3(0.85, 0.98, 1.0);
+          vec3 col = mix(teal, cyan, vDepth);
+          col = mix(col, white, vFocus * 0.45);
+
+          // 前景 Bokeh 感：降低核心锐度
+          float soft = mix(0.55, 1.0, vFocus);
+          if (vDepth > 0.75) soft *= 0.65;
+
+          float alpha = tex.a * vAlpha * soft;
+          gl_FragColor = vec4(col * tex.rgb, alpha);
+        }
+      `;
+
+      uniforms = {
+        uTime: { value: 0 },
+        uNoiseScale: { value: CONFIG.noiseScale },
+        uNoiseSpeed: { value: CONFIG.noiseSpeed },
+        uWaveAmp: { value: CONFIG.waveAmp },
+        uMouseActive: { value: 0 },
+        uMouseWorld: { value: new THREE.Vector3() },
+        uMouseRadius: { value: CONFIG.mouseRadius },
+        uMouseStrength: { value: CONFIG.mouseStrength },
+        uSizeNear: { value: CONFIG.sizeNear },
+        uSizeMid: { value: CONFIG.sizeMid },
+        uSizeFar: { value: CONFIG.sizeFar },
+        uPixelRatio: { value: Math.min(window.devicePixelRatio, CONFIG.dprMax) },
+        map: { value: glowMap },
+      };
+
+      return new THREE.ShaderMaterial({
+        uniforms,
+        vertexShader,
+        fragmentShader,
+        transparent: true,
+        depthWrite: false,
+        depthTest: true,
+        blending: THREE.AdditiveBlending,
+      });
+    }
+
+    // ============================================================
+    // 指针 → 世界坐标
+    // ============================================================
+    function pointerToWorld(clientX, clientY, target) {
+      mouseNDC.set(
+        (clientX / window.innerWidth) * 2 - 1,
+        -(clientY / window.innerHeight) * 2 + 1
+      );
+      raycaster.setFromCamera(mouseNDC, camera);
+      raycaster.ray.intersectPlane(dragPlane, target);
+      return target;
+    }
+
+    function updatePointer(clientX, clientY) {
+      pointer.active = true;
+      pointer.x = (clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+      pointerToWorld(clientX, clientY, mouseWorld);
+    }
+
+    function updateUniforms() {
+      if (pointer.active) {
+        mouseSmooth.lerp(mouseWorld, CONFIG.mouseLerp);
+        uniforms.uMouseActive.value = 1;
+      } else {
+        mouseSmooth.lerp(new THREE.Vector3(0, 0, 0), CONFIG.mouseLerp * 0.4);
+        uniforms.uMouseActive.value = mouseSmooth.lengthSq() > 0.05 ? 1 : 0;
+      }
+      uniforms.uMouseWorld.value.copy(mouseSmooth);
+
+      targetParallax.x = pointer.x * CONFIG.parallaxStrength;
+      targetParallax.y = pointer.y * CONFIG.parallaxStrength * 0.65;
+      currentParallax.x += (targetParallax.x - currentParallax.x) * CONFIG.parallaxLerp;
+      currentParallax.y += (targetParallax.y - currentParallax.y) * CONFIG.parallaxLerp;
+
+      camera.rotation.x = currentParallax.y;
+      camera.rotation.y = currentParallax.x;
+      camera.rotation.z = currentParallax.x * 0.08;
+    }
+
+    // ============================================================
+    // 初始化
+    // ============================================================
+    function init() {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x020813);
+      scene.fog = new THREE.FogExp2(0x020813, 0.018);
+
+      camera = new THREE.PerspectiveCamera(
+        55,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        200
+      );
+      camera.position.z = CONFIG.cameraZ;
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, CONFIG.dprMax));
+      document.body.appendChild(renderer.domElement);
+
+      const glowMap = createGlowTexture(64);
+      points = new THREE.Points(createGeometry(), createMaterial(glowMap));
+      scene.add(points);
+
+      composer = new EffectComposer(renderer);
+      composer.addPass(new RenderPass(scene, camera));
+      if (CONFIG.bloomEnabled) {
+        composer.addPass(new UnrealBloomPass(
+          new THREE.Vector2(window.innerWidth, window.innerHeight),
+          CONFIG.bloomStrength,
+          CONFIG.bloomRadius,
+          CONFIG.bloomThreshold
+        ));
+      }
+
+      window.addEventListener("resize", onResize);
+
+      renderer.domElement.addEventListener("mousemove", e => updatePointer(e.clientX, e.clientY));
+      renderer.domElement.addEventListener("mouseleave", () => { pointer.active = false; });
+
+      renderer.domElement.addEventListener("touchstart", onTouch, { passive: false });
+      renderer.domElement.addEventListener("touchmove", onTouch, { passive: false });
+      renderer.domElement.addEventListener("touchend", () => { pointer.active = false; });
+
+      onResize();
+      animate(0);
+    }
+
+    function onTouch(e) {
+      e.preventDefault();
+      if (e.touches.length > 0) {
+        updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }
+
+    function onResize() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      composer.setSize(w, h);
+      uniforms.uPixelRatio.value = Math.min(window.devicePixelRatio, CONFIG.dprMax);
+    }
+
+    function animate(t) {
+      requestAnimationFrame(animate);
+      uniforms.uTime.value = t * 0.001;
+      updateUniforms();
+      composer.render();
+    }
+
+    init();
+  </script>
+</body>
+</html>

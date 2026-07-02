@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>幻彩水花下雨动画</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            /* 参考图片的深色背景氛围 */
+            background: linear-gradient(to bottom, #0f131f, #05060a);
+        }
+        canvas {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="rainCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('rainCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let width, height;
+        let drops = [];
+        let sparks = [];
+
+        // 配色方案（参考图片中的霓虹色彩：粉、青、黄绿、亮蓝等）
+        const sparkColors = [
+            '#ff2a85', // 霓虹粉
+            '#2affc4', // 霓虹青
+            '#d4ff2a', // 荧光黄绿
+            '#ffaa2a', // 亮橙
+            '#2a85ff', // 亮蓝
+            '#a82aff', // 亮紫
+            '#ffffff'  // 纯白
+        ];
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+
+        window.addEventListener('resize', resize);
+        resize();
+
+        // 雨滴类
+        class Drop {
+            constructor() {
+                this.init();
+                // 初始化时随机分布在屏幕上下，让动画一开始就满屏都有雨滴
+                this.y = Math.random() * height; 
+            }
+
+            init() {
+                // 起点稍微向左扩展，因为有向右的风偏
+                this.x = Math.random() * width * 1.5 - width * 0.25; 
+                this.y = -Math.random() * 200 - 50; 
+                this.vy = Math.random() * 8 + 15; // 垂直下落速度
+                this.vx = Math.random() * 1 + 2;  // 水平向右偏移，模拟风
+                this.length = Math.random() * 20 + 20; // 雨滴线条长度
+                this.alpha = Math.random() * 0.3 + 0.1; // 雨滴透明度
+                // 目标地面高度，产生一定的透视深度感
+                this.targetY = height - (Math.random() * height * 0.3); 
+            }
+
+            update() {
+                this.y += this.vy;
+                this.x += this.vx;
+
+                // 到达地面时
+                if (this.y >= this.targetY) {
+                    createSplash(this.x, this.targetY);
+                    this.init();
+                }
+            }
+
+            draw() {
+                // 计算当前速度方向的单位向量，以确保雨滴方向与下落轨迹一致
+                const speed = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+                const nx = this.vx / speed;
+                const ny = this.vy / speed;
+                
+                ctx.beginPath();
+                // 从起点（延伸出长度）画到当前点
+                ctx.moveTo(this.x - nx * this.length, this.y - ny * this.length);
+                ctx.lineTo(this.x, this.y);
+                ctx.strokeStyle = `rgba(180, 200, 255, ${this.alpha})`;
+                ctx.lineWidth = 1.2;
+                ctx.stroke();
+            }
+        }
+
+        // 水花（火花）类
+        class Spark {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.prevX = x;
+                this.prevY = y;
+                
+                // 向各个方向飞散，略微偏上
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 4 + 1.5;
+                
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed - 2.5; // 初始向上的爆发力
+                
+                this.color = sparkColors[Math.floor(Math.random() * sparkColors.length)];
+                this.life = 1.0; 
+                this.decay = Math.random() * 0.02 + 0.015; // 亮度衰减速度
+                this.lineWidth = Math.random() * 1.5 + 0.5;
+            }
+
+            update() {
+                this.prevX = this.x;
+                this.prevY = this.y;
+                
+                this.x += this.vx;
+                this.y += this.vy;
+                
+                // 重力加速度
+                this.vy += 0.15; 
+                // 空气阻力
+                this.vx *= 0.95;
+                this.vy *= 0.95;
+                
+                this.life -= this.decay;
+            }
+
+            draw() {
+                if (this.life <= 0) return;
+                
+                ctx.beginPath();
+                ctx.moveTo(this.prevX, this.prevY);
+                ctx.lineTo(this.x, this.y);
+                
+                // 发光效果
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = this.color;
+                
+                ctx.strokeStyle = this.color;
+                ctx.lineWidth = this.lineWidth;
+                ctx.lineCap = 'round';
+                
+                ctx.globalAlpha = this.life;
+                ctx.stroke();
+                
+                // 恢复默认状态，防止影响其他绘制
+                ctx.shadowBlur = 0;
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        // 创建飞溅水花
+        function createSplash(x, y, count = 0) {
+            // 每次碰撞产生 6-12 个彩色火花，如果指定了 count 则使用 count
+            const numSparks = count > 0 ? count : Math.floor(Math.random() * 7) + 6;
+            for (let i = 0; i < numSparks; i++) {
+                sparks.push(new Spark(x, y));
+            }
+        }
+
+        // 添加鼠标/触摸交互：点击屏幕产生水花
+        window.addEventListener('pointerdown', (e) => {
+            // 点击产生更大更丰富的水花（30个火花）
+            createSplash(e.clientX, e.clientY, 30);
+        });
+
+        function initAnimation() {
+            // 根据屏幕宽度调整雨滴数量
+            const numDrops = window.innerWidth < 768 ? 100 : 250;
+            for (let i = 0; i < numDrops; i++) {
+                drops.push(new Drop());
+            }
+            animate();
+        }
+
+        function animate() {
+            // 使用带透明度的暗色填充，产生拖尾效果
+            ctx.fillStyle = 'rgba(12, 16, 28, 0.35)';
+            ctx.fillRect(0, 0, width, height);
+
+            // 更新并绘制雨滴
+            for (let drop of drops) {
+                drop.update();
+                drop.draw();
+            }
+
+            // 使用 lighter 叠加模式，使彩色火花更明亮、具有霓虹质感
+            ctx.globalCompositeOperation = 'lighter';
+
+            // 更新并绘制水花（火花）
+            for (let i = sparks.length - 1; i >= 0; i--) {
+                const spark = sparks[i];
+                spark.update();
+                spark.draw();
+                
+                // 移除生命周期结束的火花
+                if (spark.life <= 0) {
+                    sparks.splice(i, 1);
+                }
+            }
+            
+            // 恢复默认混合模式
+            ctx.globalCompositeOperation = 'source-over';
+
+            requestAnimationFrame(animate);
+        }
+
+        initAnimation();
+    </script>
+</body>
+</html>

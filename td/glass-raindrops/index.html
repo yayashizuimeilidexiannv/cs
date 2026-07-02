@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>玻璃上的彩虹水珠</title>
+<style>
+  html, body {
+    margin: 0; padding: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #0a0d12;
+    cursor: pointer;
+  }
+  /* 毛玻璃粉彩背景：右上暖橙、左上粉、中部灰蓝白、底部渐入深色 */
+  #bg {
+    position: fixed; inset: -8%;
+    background:
+      radial-gradient(closest-side at 82% 4%,  rgba(255,166,64,0.95), rgba(255,166,64,0) 62%),
+      radial-gradient(closest-side at 60% 0%,  rgba(255,214,140,0.7), rgba(255,214,140,0) 55%),
+      radial-gradient(closest-side at 18% 8%,  rgba(250,190,205,0.85), rgba(250,190,205,0) 60%),
+      radial-gradient(closest-side at 46% 48%, rgba(255,252,240,0.75), rgba(255,252,240,0) 55%),
+      radial-gradient(closest-side at 72% 55%, rgba(190,215,225,0.5),  rgba(190,215,225,0) 60%),
+      radial-gradient(closest-side at 18% 88%, rgba(8,10,14,0.9),      rgba(8,10,14,0) 60%),
+      radial-gradient(closest-side at 78% 96%, rgba(10,13,18,0.85),    rgba(10,13,18,0) 55%),
+      linear-gradient(178deg,
+        #efc3cb 0%, #cfdfe9 24%, #c3d9e4 42%,
+        #cfe0d6 56%, #93a7b2 74%, #39434e 88%, #0a0d12 100%);
+    filter: blur(46px) saturate(1.12);
+    transform: scale(1.06);
+  }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+  #hint {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+    font: 12px/1.6 "Microsoft YaHei", sans-serif; letter-spacing: 3px;
+    color: rgba(255,255,255,0.4); user-select: none; pointer-events: none;
+    animation: fade 4s ease 3s forwards;
+  }
+  @keyframes fade { to { opacity: 0; } }
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<canvas id="trail"></canvas>
+<canvas id="main"></canvas>
+<div id="hint">点 击 屏 幕 ， 落 下 一 颗 水 珠</div>
+
+<script>
+"use strict";
+const mainCv  = document.getElementById("main");
+const trailCv = document.getElementById("trail");
+const ctx  = mainCv.getContext("2d");
+const tctx = trailCv.getContext("2d");
+const DPR  = Math.min(window.devicePixelRatio || 1, 2);
+let W = 0, H = 0;
+
+/* ---------- 工具 ---------- */
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = arr => arr[(Math.random() * arr.length) | 0];
+function rgba(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`;
+}
+
+/* 镭射彩虹色板（取自图片中水珠的偏光色） */
+const PALETTE = ["#ff8fd0", "#5fd6ff", "#ffe066", "#8dffb9", "#c39bff", "#ffb066"];
+
+/* ---------- 形状路径（均以原点为中心，r 为半径） ---------- */
+function blobPath(r, variance) {
+  // variance 越大形状越不规则；底部略微下坠、整体随机拉伸，避免太圆
+  const v = variance || 0.32;
+  const p = new Path2D(), n = 9, pts = [];
+  const sx = rand(0.78, 1.22), sy = rand(0.85, 1.3);
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2 + rand(-0.15, 0.15);
+    const rr = r * rand(1 - v, 1 + v * 0.7);
+    let x = Math.cos(a) * rr * sx;
+    let y = Math.sin(a) * rr * sy;
+    if (y > 0) y *= rand(1.0, 1.3);               // 重力使下半部更饱满
+    pts.push([x, y]);
+  }
+  // 用相邻点中点做平滑闭合曲线
+  let mx = (pts[0][0] + pts[n - 1][0]) / 2, my = (pts[0][1] + pts[n - 1][1]) / 2;
+  p.moveTo(mx, my);
+  for (let i = 0; i < n; i++) {
+    const [cx, cy] = pts[i], nx = pts[(i + 1) % n];
+    p.quadraticCurveTo(cx, cy, (cx + nx[0]) / 2, (cy + nx[1]) / 2);
+  }
+  p.closePath();
+  return p;
+}
+function dropPath(r) {           // 拉长的泪滴（下滑水珠）
+  const p = new Path2D(), e = r * rand(1.7, 2.1);
+  p.moveTo(0, -e);
+  p.bezierCurveTo( r * 0.55, -e * 0.45,  r * 0.95, -r * 0.1,  r * 0.95, r * 0.45);
+  p.bezierCurveTo( r * 0.95,  r * 1.05,  r * 0.45,  r * 1.4,  0,        r * 1.4);
+  p.bezierCurveTo(-r * 0.45,  r * 1.4,  -r * 0.95,  r * 1.05, -r * 0.95, r * 0.45);
+  p.bezierCurveTo(-r * 0.95, -r * 0.1,  -r * 0.55, -e * 0.45, 0,       -e);
+  return p;
+}
+function roundPath(r) {          // 较圆润的水珠（仍带轻微起伏）
+  return blobPath(r, 0.14);
+}
+function slimPath(r) {           // 长而细的条状水珠
+  const p = new Path2D(), w = r * rand(0.38, 0.52), L = r * rand(3.4, 4.2);
+  p.moveTo(0, -L);
+  p.bezierCurveTo( w * 0.55, -L * 0.55,  w, -L * 0.1,  w, L * 0.6);
+  p.bezierCurveTo( w, L * 0.92,  w * 0.55, L,  0, L);
+  p.bezierCurveTo(-w * 0.55, L, -w, L * 0.92, -w, L * 0.6);
+  p.bezierCurveTo(-w, -L * 0.1, -w * 0.55, -L * 0.55, 0, -L);
+  return p;
+}
+const BUILDERS = { blob: blobPath, drop: dropPath, round: roundPath, slim: slimPath };
+
+/* ---------- 水珠贴图（离屏预渲染：玻璃质感 + 镭射偏光 + 高光） ---------- */
+function makeSprite(type, r) {
+  const S = 2;                                    // 2x 超采样，边缘更细腻
+  const slim = type === "slim";
+  const pad = Math.ceil(r * 1.1);
+  const w = (slim ? r * 2.2 : r * 3) + pad * 2;
+  const h = (slim ? r * 9.4 : r * 4.4) + pad * 2;
+  const ry = slim ? r * 4.3 : r * 1.6;            // 垂直半径（条状水珠更长）
+  const cv = document.createElement("canvas");
+  cv.width = w * S; cv.height = h * S;
+  const c = cv.getContext("2d");
+  c.scale(S, S);
+  c.translate(w / 2, h / 2);
+  const path = BUILDERS[type](r);
+
+  /* 1. 投在玻璃上的柔影（很淡，只为衬出体积） */
+  c.save();
+  c.shadowColor = "rgba(20,30,48,0.15)";
+  c.shadowBlur = r * 0.85;
+  c.shadowOffsetX = r * rand(-0.08, 0.08);
+  c.shadowOffsetY = r * 0.15;
+  c.fillStyle = "rgba(30,42,60,0.04)";
+  c.fill(path);
+  c.restore();
+
+  /* 2. 裁剪进水珠内部上色 */
+  c.save();
+  c.clip(path);
+
+  // 玻璃基底：上部微暗、中下透亮
+  let g = c.createLinearGradient(0, -ry, 0, ry * 1.05);
+  g.addColorStop(0.0, "rgba(150,170,195,0.28)");
+  g.addColorStop(0.45, "rgba(235,244,252,0.10)");
+  g.addColorStop(1.0, "rgba(215,228,240,0.16)");
+  c.fillStyle = g;
+  c.fill(path);
+
+  // 边缘加深：在离屏画布上做"整体染暗 - 擦掉偏移缩小的内芯"，
+  // 得到宽窄不均、内缘模糊的暗边，再随机擦几块让它断续自然
+  const edge = document.createElement("canvas");
+  edge.width = w * S; edge.height = h * S;
+  const ec = edge.getContext("2d");
+  ec.scale(S, S);
+  ec.translate(w / 2, h / 2);
+  ec.fillStyle = "rgba(92,112,138,0.34)";
+  ec.fill(path);
+  ec.globalCompositeOperation = "destination-out";
+  ec.filter = `blur(${Math.max(1.2, r * 0.3)}px)`;
+  ec.save();                                       // 内芯向随机方向偏移，暗边一侧宽一侧窄
+  const ea = rand(0, Math.PI * 2);
+  ec.translate(Math.cos(ea) * r * 0.1, Math.sin(ea) * r * 0.1 - r * 0.05);
+  ec.scale(rand(0.82, 0.9), rand(0.84, 0.92));
+  ec.fill(path);
+  ec.restore();
+  for (let i = 0; i < 3; i++) {                    // 随机抹掉几段，避免成完整一圈
+    const ang = rand(0, Math.PI * 2);
+    ec.beginPath();
+    ec.arc(Math.cos(ang) * r * 0.85, Math.sin(ang) * ry * 0.85, r * rand(0.35, 0.7), 0, Math.PI * 2);
+    ec.fill();
+  }
+  c.drawImage(edge, -w / 2, -h / 2, w, h);
+
+  // 彩色高光：内部若干柔和的偏光反射斑（写实、不成环）
+  const cols = PALETTE.slice().sort(() => Math.random() - 0.5);
+  c.globalCompositeOperation = "lighter";
+  const nGlint = 2 + (Math.random() * 2 | 0);
+  for (let i = 0; i < nGlint; i++) {
+    const px = rand(-0.55, 0.55) * r;
+    const py = rand(-0.6, 0.6) * ry;
+    const col = cols[i % cols.length];
+    const gr = c.createRadialGradient(px, py, 0, px, py, r * rand(0.35, 0.6));
+    gr.addColorStop(0, rgba(col, 0.42));
+    gr.addColorStop(1, rgba(col, 0));
+    c.fillStyle = gr;
+    c.fill(path);
+  }
+  // 极细的边缘色散：只在局部留一丝彩光，不再是完整圆环
+  const a0 = Math.random() * Math.PI * 2;
+  const rg = c.createLinearGradient(-Math.cos(a0) * r, -Math.sin(a0) * ry,
+                                     Math.cos(a0) * r,  Math.sin(a0) * ry);
+  rg.addColorStop(0, "rgba(255,255,255,0)");
+  cols.slice(0, 3).forEach((col, i) => rg.addColorStop(0.25 + 0.25 * i, rgba(col, 0.5)));
+  rg.addColorStop(1, "rgba(255,255,255,0)");
+  c.globalAlpha = 0.28;
+  c.strokeStyle = rg;
+  c.lineWidth = Math.max(1, r * 0.07);
+  c.lineCap = "round";
+  c.setLineDash([r * rand(0.7, 1.5), r * rand(0.8, 1.8)]);   // 断续彩光
+  c.lineDashOffset = rand(0, r * 4);
+  c.stroke(path);
+  c.setLineDash([]);
+  c.globalAlpha = 1;
+
+  // 底部聚光亮斑（水珠透镜感）
+  c.globalCompositeOperation = "source-over";
+  let bg = c.createRadialGradient(r * 0.08, ry * 0.55, 0, r * 0.08, ry * 0.55, r * 0.7);
+  bg.addColorStop(0, "rgba(255,255,255,0.45)");
+  bg.addColorStop(1, "rgba(255,255,255,0)");
+  c.fillStyle = bg;
+  c.fill(path);
+
+  // 左上高光：柔光椭圆 + 锐利小亮点 + 一点彩色反射
+  c.save();
+  c.translate(slim ? -r * 0.16 : -r * 0.34, -ry * 0.45);
+  c.rotate(-0.6);
+  let hg = c.createRadialGradient(0, 0, 0, 0, 0, r * 0.4);
+  hg.addColorStop(0, "rgba(255,255,255,0.8)");
+  hg.addColorStop(1, "rgba(255,255,255,0)");
+  c.fillStyle = hg;
+  c.beginPath();
+  c.ellipse(0, 0, r * 0.38, r * 0.18, 0, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = "rgba(255,255,255,0.92)";
+  c.beginPath();
+  c.arc(0, 0, Math.max(0.8, r * 0.06), 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = rgba(pick(PALETTE), 0.55);        // 高光旁的彩色小反光
+  c.beginPath();
+  c.arc(r * 0.28, r * 0.12, Math.max(0.7, r * 0.05), 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+  c.restore();
+
+  /* 3. 外缘断续的细白反光（虚线随机打断，不再是完整一圈） */
+  c.strokeStyle = "rgba(255,255,255,0.32)";
+  c.lineWidth = Math.max(0.7, r * 0.045);
+  c.lineCap = "round";
+  c.setLineDash([r * rand(0.9, 1.8), r * rand(0.7, 1.6), r * rand(0.4, 1), r * rand(1, 2.2)]);
+  c.lineDashOffset = rand(0, r * 5);
+  c.stroke(path);
+  c.setLineDash([]);
+
+  return { cv, w, h };
+}
+
+/* ---------- 水珠对象 ---------- */
+let drops = [];
+
+function createDrop(kind, x, y) {
+  let r, type, maxV;
+  if (kind === "big") {
+    r = rand(16, 36);
+    type = pick(["blob", "blob", "round"]);
+    maxV = rand(0.05, 0.18);                      // 大水珠沉、滑得慢而稳
+  } else if (kind === "mid") {
+    r = rand(6, 16);
+    type = pick(["blob", "blob", "round", "drop"]);
+    maxV = rand(0.08, 0.4);
+  } else if (kind === "streak") {
+    r = rand(3.5, 7.5);
+    type = Math.random() < 0.7 ? "slim" : "drop";  // 以细长条为主
+    maxV = rand(0.35, 0.9);
+  } else {                                        // dot 小水点
+    r = rand(1.6, 5.5);
+    type = Math.random() < 0.5 ? "blob" : "round";
+    maxV = rand(0.02, 0.15);
+  }
+  return {
+    r, maxV,
+    alpha: rand(0.4, 1),                          // 每颗透明度随机
+    sprite: makeSprite(type, r),
+    x: x !== undefined ? x : rand(0, W),
+    y: y !== undefined ? y : rand(-H * 0.05, H),
+    vy: 0,
+    targetV: rand(0.4, 1) * maxV,                 // 一开始就缓缓下滑
+    timer: rand(60, 400),
+    phase: rand(0, Math.PI * 2)
+  };
+}
+
+function initDrops() {
+  drops = [];
+  const nBig = Math.max(5, Math.min(12, Math.round(W / 160)));
+  const nMid = Math.round(W * H / 38000);
+  const nDot = Math.round(W * H / 15000);
+  const nStreak = Math.max(8, Math.round(W / 150));
+  for (let i = 0; i < nDot; i++)    drops.push(createDrop("dot"));
+  for (let i = 0; i < nMid; i++)    drops.push(createDrop("mid"));
+  for (let i = 0; i < nStreak; i++) drops.push(createDrop("streak"));
+  for (let i = 0; i < nBig; i++)    drops.push(createDrop("big"));
+  drops.sort((a, b) => a.r - b.r);                // 小的先画，大的盖在上面
+}
+
+/* ---------- 动画 ---------- */
+function update(d) {
+  // 速度周期性微调，始终保持缓慢下滑，偶尔短暂放慢
+  if (--d.timer <= 0) {
+    d.timer = rand(120, 500);
+    d.targetV = (Math.random() < 0.15 ? rand(0.1, 0.3) : rand(0.5, 1)) * d.maxV;
+  }
+  d.vy += (d.targetV - d.vy) * 0.018;
+  d.y += d.vy;
+  d.x += Math.sin(d.y * 0.045 + d.phase) * 0.1 * Math.min(d.vy, 1);
+
+  if (d.vy > 0.03) {
+    // 身后拖出湿润水痕
+    tctx.fillStyle = "rgba(208,224,240,0.05)";
+    tctx.beginPath();
+    tctx.ellipse(d.x, d.y - d.r * 0.9, d.r * 0.42, d.r * 0.75, 0, 0, Math.PI * 2);
+    tctx.fill();
+    // 偶尔遗落一颗小水点
+    if (Math.random() < 0.012 * d.vy) {
+      const s = d.sprite;
+      const k = rand(0.22, 0.4);
+      tctx.globalAlpha = 0.55;
+      tctx.drawImage(s.cv, d.x - s.w * k / 2, d.y - s.h * k / 2, s.w * k, s.h * k);
+      tctx.globalAlpha = 1;
+    }
+  }
+  if (d.y > H + d.r * 4) {                        // 滑出屏幕后从顶部重生
+    d.y = -d.r * 4 - rand(0, H * 0.15);
+    d.x = rand(0, W);
+    d.vy = 0;
+    d.targetV = rand(0.4, 1) * d.maxV;
+    d.alpha = rand(0.4, 1);
+    d.timer = rand(60, 300);
+  }
+}
+
+function frame() {
+  // 水痕慢慢风干
+  tctx.globalCompositeOperation = "destination-out";
+  tctx.fillStyle = "rgba(0,0,0,0.010)";
+  tctx.fillRect(0, 0, W, H);
+  tctx.globalCompositeOperation = "source-over";
+
+  ctx.clearRect(0, 0, W, H);
+  for (const d of drops) {
+    update(d);
+    const s = d.sprite;
+    const stretch = 1 + Math.min(d.vy, 1) * 0.22;  // 下滑时微微拉长
+    ctx.globalAlpha = d.alpha;
+    ctx.drawImage(s.cv, d.x - s.w / 2, d.y - s.h / 2 * stretch, s.w, s.h * stretch);
+  }
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(frame);
+}
+
+/* ---------- 尺寸 / 交互 ---------- */
+function resize() {
+  W = window.innerWidth; H = window.innerHeight;
+  for (const cv of [mainCv, trailCv]) {
+    cv.width = W * DPR; cv.height = H * DPR;
+  }
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  tctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  initDrops();
+}
+window.addEventListener("resize", resize);
+
+window.addEventListener("pointerdown", e => {
+  const d = createDrop("big", e.clientX, e.clientY);
+  d.maxV = rand(0.15, 0.35);
+  d.targetV = d.maxV;
+  d.alpha = rand(0.7, 1);
+  drops.push(d);
+  if (drops.length > 260) drops.splice(0, 1);     // 控制总量
+});
+
+resize();
+frame();
+</script>
+</body>
+</html>

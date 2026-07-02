@@ -1,0 +1,807 @@
+{
+  "per_frame_metrics": [
+    {
+      "frame": 0,
+      "time_sec": 0.0,
+      "blockiness": 11.940184593200684,
+      "ringing": 0.113215454319732,
+      "banding_ratio": 0.5423491809828206,
+      "flat_texture_noise": 0.6641598343849182
+    },
+    {
+      "frame": 1,
+      "time_sec": 0.042,
+      "blockiness": 12.024052619934082,
+      "ringing": 0.10898785163611469,
+      "banding_ratio": 0.5444510151783954,
+      "flat_texture_noise": 0.6345308423042297
+    },
+    {
+      "frame": 2,
+      "time_sec": 0.083,
+      "blockiness": 12.004642486572266,
+      "ringing": 0.10883667138709133,
+      "banding_ratio": 0.5414012738853503,
+      "flat_texture_noise": 0.6199983358383179
+    },
+    {
+      "frame": 3,
+      "time_sec": 0.125,
+      "blockiness": 12.050060272216797,
+      "ringing": 0.10785345657843191,
+      "banding_ratio": 0.5433180641306513,
+      "flat_texture_noise": 0.6201186776161194
+    },
+    {
+      "frame": 4,
+      "time_sec": 0.167,
+      "blockiness": 12.022085189819336,
+      "ringing": 0.1104572357341414,
+      "banding_ratio": 0.5527628166766407,
+      "flat_texture_noise": 0.6206823587417603
+    },
+    {
+      "frame": 5,
+      "time_sec": 0.208,
+      "blockiness": 12.053970336914062,
+      "ringing": 0.10688810642879439,
+      "banding_ratio": 0.5455806579468886,
+      "flat_texture_noise": 0.6221237182617188
+    },
+    {
+      "frame": 6,
+      "time_sec": 0.25,
+      "blockiness": 12.05001449584961,
+      "ringing": 0.10689818804287107,
+      "banding_ratio": 0.5517379145025969,
+      "flat_texture_noise": 0.618526816368103
+    },
+    {
+      "frame": 7,
+      "time_sec": 0.292,
+      "blockiness": 12.051579475402832,
+      "ringing": 0.10702914515737245,
+      "banding_ratio": 0.5562822037257233,
+      "flat_texture_noise": 0.6277266144752502
+    },
+    {
+      "frame": 8,
+      "time_sec": 0.333,
+      "blockiness": 12.08639144897461,
+      "ringing": 0.11115957172750801,
+      "banding_ratio": 0.5620278330019881,
+      "flat_texture_noise": 0.6310538053512573
+    },
+    {
+      "frame": 9,
+      "time_sec": 0.375,
+      "blockiness": 12.094075202941895,
+      "ringing": 0.10769811014424475,
+      "banding_ratio": 0.5668512658227848,
+      "flat_texture_noise": 0.629689633846283
+    },
+    {
+      "frame": 10,
+      "time_sec": 0.417,
+      "blockiness": 12.083247184753418,
+      "ringing": 0.10807760469846743,
+      "banding_ratio": 0.5658153241650294,
+      "flat_texture_noise": 0.6279952526092529
+    },
+    {
+      "frame": 11,
+      "time_sec": 0.458,
+      "blockiness": 12.092351913452148,
+      "ringing": 0.1079858802264944,
+      "banding_ratio": 0.5659405940594059,
+      "flat_texture_noise": 0.6324594020843506
+    },
+    {
+      "frame": 12,
+      "time_sec": 0.5,
+      "blockiness": 12.11639404296875,
+      "ringing": 0.11041144178919668,
+      "banding_ratio": 0.5711159737417943,
+      "flat_texture_noise": 0.6348046660423279
+    },
+    {
+      "frame": 13,
+      "time_sec": 0.542,
+      "blockiness": 12.171561241149902,
+      "ringing": 0.10718302523243706,
+      "banding_ratio": 0.5833167429822815,
+      "flat_texture_noise": 0.6360601782798767
+    },
+    {
+      "frame": 14,
+      "time_sec": 0.583,
+      "blockiness": 12.174602508544922,
+      "ringing": 0.10754689281122601,
+      "banding_ratio": 0.569958440530378,
+      "flat_texture_noise": 0.6359373927116394
+    },
+    {
+      "frame": 15,
+      "time_sec": 0.625,
+      "blockiness": 12.199577331542969,
+      "ringing": 0.10696926194502,
+      "banding_ratio": 0.5717708125374327,
+      "flat_texture_noise": 0.6390940546989441
+    },
+    {
+      "frame": 16,
+      "time_sec": 0.667,
+      "blockiness": 12.212213516235352,
+      "ringing": 0.11054946122488783,
+      "banding_ratio": 0.579020979020979,
+      "flat_texture_noise": 0.6425126791000366
+    },
+    {
+      "frame": 17,
+      "time_sec": 0.708,
+      "blockiness": 12.224611282348633,
+      "ringing": 0.10681825423672732,
+      "banding_ratio": 0.5750099482690012,
+      "flat_texture_noise": 0.6390799283981323
+    },
+    {
+      "frame": 18,
+      "time_sec": 0.75,
+      "blockiness": 12.25527286529541,
+      "ringing": 0.10730059846930903,
+      "banding_ratio": 0.5680732484076433,
+      "flat_texture_noise": 0.6360201239585876
+    },
+    {
+      "frame": 19,
+      "time_sec": 0.792,
+      "blockiness": 12.248116493225098,
+      "ringing": 0.10738875544000577,
+      "banding_ratio": 0.5818363273453094,
+      "flat_texture_noise": 0.6424276232719421
+    },
+    {
+      "frame": 20,
+      "time_sec": 0.833,
+      "blockiness": 12.246438980102539,
+      "ringing": 0.11021764712330485,
+      "banding_ratio": 0.5831035840882237,
+      "flat_texture_noise": 0.6420486569404602
+    },
+    {
+      "frame": 21,
+      "time_sec": 0.875,
+      "blockiness": 12.321022033691406,
+      "ringing": 0.10792348699521306,
+      "banding_ratio": 0.5780574125049155,
+      "flat_texture_noise": 0.6411025524139404
+    },
+    {
+      "frame": 22,
+      "time_sec": 0.917,
+      "blockiness": 12.367202758789062,
+      "ringing": 0.10613347680051043,
+      "banding_ratio": 0.5762880445593793,
+      "flat_texture_noise": 0.6315287947654724
+    },
+    {
+      "frame": 23,
+      "time_sec": 0.958,
+      "blockiness": 12.370308876037598,
+      "ringing": 0.11149679944867068,
+      "banding_ratio": 0.5862341772151899,
+      "flat_texture_noise": 0.6462564468383789
+    },
+    {
+      "frame": 24,
+      "time_sec": 1.0,
+      "blockiness": 12.385499954223633,
+      "ringing": 0.10858605970118144,
+      "banding_ratio": 0.5827695980899323,
+      "flat_texture_noise": 0.636326253414154
+    },
+    {
+      "frame": 25,
+      "time_sec": 1.042,
+      "blockiness": 12.39928150177002,
+      "ringing": 0.10900464867215301,
+      "banding_ratio": 0.5844820795588814,
+      "flat_texture_noise": 0.644984781742096
+    },
+    {
+      "frame": 26,
+      "time_sec": 1.083,
+      "blockiness": 12.435354232788086,
+      "ringing": 0.10789012884619698,
+      "banding_ratio": 0.5881531711208616,
+      "flat_texture_noise": 0.6425873041152954
+    },
+    {
+      "frame": 27,
+      "time_sec": 1.125,
+      "blockiness": 12.465785026550293,
+      "ringing": 0.1095369883446323,
+      "banding_ratio": 0.5952098178939034,
+      "flat_texture_noise": 0.6512526273727417
+    },
+    {
+      "frame": 28,
+      "time_sec": 1.167,
+      "blockiness": 12.431526184082031,
+      "ringing": 0.10716603021701007,
+      "banding_ratio": 0.5813816177917732,
+      "flat_texture_noise": 0.6409350633621216
+    },
+    {
+      "frame": 29,
+      "time_sec": 1.208,
+      "blockiness": 12.473007202148438,
+      "ringing": 0.10810708611087484,
+      "banding_ratio": 0.5992110453648916,
+      "flat_texture_noise": 0.6487866640090942
+    },
+    {
+      "frame": 30,
+      "time_sec": 1.25,
+      "blockiness": 12.513232231140137,
+      "ringing": 0.10467884828117052,
+      "banding_ratio": 0.5643916913946587,
+      "flat_texture_noise": 0.6318228840827942
+    },
+    {
+      "frame": 31,
+      "time_sec": 1.292,
+      "blockiness": 12.559127807617188,
+      "ringing": 0.10890623659940821,
+      "banding_ratio": 0.5824955647545831,
+      "flat_texture_noise": 0.6374711990356445
+    },
+    {
+      "frame": 32,
+      "time_sec": 1.333,
+      "blockiness": 12.566814422607422,
+      "ringing": 0.10661466691604651,
+      "banding_ratio": 0.569811320754717,
+      "flat_texture_noise": 0.6243770718574524
+    },
+    {
+      "frame": 33,
+      "time_sec": 1.375,
+      "blockiness": 12.576471328735352,
+      "ringing": 0.10689584998134703,
+      "banding_ratio": 0.56763715587245,
+      "flat_texture_noise": 0.62900710105896
+    },
+    {
+      "frame": 34,
+      "time_sec": 1.417,
+      "blockiness": 12.568285942077637,
+      "ringing": 0.10558147279500134,
+      "banding_ratio": 0.576294546170506,
+      "flat_texture_noise": 0.6272984743118286
+    },
+    {
+      "frame": 35,
+      "time_sec": 1.458,
+      "blockiness": 12.59369945526123,
+      "ringing": 0.11033452897312583,
+      "banding_ratio": 0.5868263473053892,
+      "flat_texture_noise": 0.6451715230941772
+    },
+    {
+      "frame": 36,
+      "time_sec": 1.5,
+      "blockiness": 12.572060585021973,
+      "ringing": 0.10758209935096466,
+      "banding_ratio": 0.5909000596065964,
+      "flat_texture_noise": 0.6316492557525635
+    },
+    {
+      "frame": 37,
+      "time_sec": 1.542,
+      "blockiness": 12.572442054748535,
+      "ringing": 0.1061077198413137,
+      "banding_ratio": 0.5933241161366779,
+      "flat_texture_noise": 0.6348353624343872
+    },
+    {
+      "frame": 38,
+      "time_sec": 1.583,
+      "blockiness": 12.563901901245117,
+      "ringing": 0.10556207336640493,
+      "banding_ratio": 0.5941488317298252,
+      "flat_texture_noise": 0.6298675537109375
+    },
+    {
+      "frame": 39,
+      "time_sec": 1.625,
+      "blockiness": 12.557279586791992,
+      "ringing": 0.10871893205289064,
+      "banding_ratio": 0.6143479984145858,
+      "flat_texture_noise": 0.6397514939308167
+    },
+    {
+      "frame": 40,
+      "time_sec": 1.667,
+      "blockiness": 12.512706756591797,
+      "ringing": 0.10778440705907133,
+      "banding_ratio": 0.6064478081383919,
+      "flat_texture_noise": 0.6306650042533875
+    },
+    {
+      "frame": 41,
+      "time_sec": 1.708,
+      "blockiness": 12.572023391723633,
+      "ringing": 0.10730995821742227,
+      "banding_ratio": 0.601026045777427,
+      "flat_texture_noise": 0.6375328302383423
+    },
+    {
+      "frame": 42,
+      "time_sec": 1.75,
+      "blockiness": 12.480803489685059,
+      "ringing": 0.10569454485254884,
+      "banding_ratio": 0.6054193037974683,
+      "flat_texture_noise": 0.631060779094696
+    },
+    {
+      "frame": 43,
+      "time_sec": 1.792,
+      "blockiness": 12.55168628692627,
+      "ringing": 0.1091554202962295,
+      "banding_ratio": 0.5981879062438448,
+      "flat_texture_noise": 0.6367583274841309
+    },
+    {
+      "frame": 44,
+      "time_sec": 1.833,
+      "blockiness": 12.581056594848633,
+      "ringing": 0.10801050663952562,
+      "banding_ratio": 0.5925049309664694,
+      "flat_texture_noise": 0.6291520595550537
+    },
+    {
+      "frame": 45,
+      "time_sec": 1.875,
+      "blockiness": 12.617027282714844,
+      "ringing": 0.10827290355577907,
+      "banding_ratio": 0.5947970043358297,
+      "flat_texture_noise": 0.6309701204299927
+    },
+    {
+      "frame": 46,
+      "time_sec": 1.917,
+      "blockiness": 12.574028015136719,
+      "ringing": 0.10605285742262686,
+      "banding_ratio": 0.5840742936178621,
+      "flat_texture_noise": 0.6243423223495483
+    },
+    {
+      "frame": 47,
+      "time_sec": 1.958,
+      "blockiness": 12.572391510009766,
+      "ringing": 0.10844411931602883,
+      "banding_ratio": 0.594334054692111,
+      "flat_texture_noise": 0.6236591339111328
+    },
+    {
+      "frame": 48,
+      "time_sec": 2.0,
+      "blockiness": 12.576624870300293,
+      "ringing": 0.10834529014086457,
+      "banding_ratio": 0.5916450129922046,
+      "flat_texture_noise": 0.6186136603355408
+    },
+    {
+      "frame": 49,
+      "time_sec": 2.042,
+      "blockiness": 12.612610816955566,
+      "ringing": 0.10874486027259204,
+      "banding_ratio": 0.5959135092243603,
+      "flat_texture_noise": 0.6266078948974609
+    },
+    {
+      "frame": 50,
+      "time_sec": 2.083,
+      "blockiness": 12.571771621704102,
+      "ringing": 0.1070820632338406,
+      "banding_ratio": 0.5934635312873655,
+      "flat_texture_noise": 0.6166199445724487
+    },
+    {
+      "frame": 51,
+      "time_sec": 2.125,
+      "blockiness": 12.54953384399414,
+      "ringing": 0.10841375590426432,
+      "banding_ratio": 0.591295746785361,
+      "flat_texture_noise": 0.6078266501426697
+    },
+    {
+      "frame": 52,
+      "time_sec": 2.167,
+      "blockiness": 12.540863037109375,
+      "ringing": 0.10883650623305684,
+      "banding_ratio": 0.6043868394815554,
+      "flat_texture_noise": 0.5996810793876648
+    },
+    {
+      "frame": 53,
+      "time_sec": 2.208,
+      "blockiness": 12.535680770874023,
+      "ringing": 0.11055090538578724,
+      "banding_ratio": 0.5922924901185771,
+      "flat_texture_noise": 0.6111775636672974
+    },
+    {
+      "frame": 54,
+      "time_sec": 2.25,
+      "blockiness": 12.542402267456055,
+      "ringing": 0.10810012344049941,
+      "banding_ratio": 0.5829402515723271,
+      "flat_texture_noise": 0.5955395698547363
+    },
+    {
+      "frame": 55,
+      "time_sec": 2.292,
+      "blockiness": 12.55501937866211,
+      "ringing": 0.10929997697552728,
+      "banding_ratio": 0.5890930882940472,
+      "flat_texture_noise": 0.5969874858856201
+    },
+    {
+      "frame": 56,
+      "time_sec": 2.333,
+      "blockiness": 12.558773040771484,
+      "ringing": 0.1083118641325561,
+      "banding_ratio": 0.5806008246612998,
+      "flat_texture_noise": 0.5898475050926208
+    },
+    {
+      "frame": 57,
+      "time_sec": 2.375,
+      "blockiness": 12.533281326293945,
+      "ringing": 0.11030477277035457,
+      "banding_ratio": 0.5946213169863556,
+      "flat_texture_noise": 0.600049614906311
+    },
+    {
+      "frame": 58,
+      "time_sec": 2.417,
+      "blockiness": 12.50408935546875,
+      "ringing": 0.10894106618939732,
+      "banding_ratio": 0.574586735710018,
+      "flat_texture_noise": 0.5867558717727661
+    },
+    {
+      "frame": 59,
+      "time_sec": 2.458,
+      "blockiness": 12.517581939697266,
+      "ringing": 0.10980260153437793,
+      "banding_ratio": 0.5608686989440127,
+      "flat_texture_noise": 0.5918269753456116
+    },
+    {
+      "frame": 60,
+      "time_sec": 2.5,
+      "blockiness": 12.54494857788086,
+      "ringing": 0.10893491397214798,
+      "banding_ratio": 0.544983044085378,
+      "flat_texture_noise": 0.5743277072906494
+    },
+    {
+      "frame": 61,
+      "time_sec": 2.542,
+      "blockiness": 12.453645706176758,
+      "ringing": 0.109963527629921,
+      "banding_ratio": 0.5464362850971922,
+      "flat_texture_noise": 0.5732727646827698
+    },
+    {
+      "frame": 62,
+      "time_sec": 2.583,
+      "blockiness": 12.346183776855469,
+      "ringing": 0.10847660610419871,
+      "banding_ratio": 0.549469964664311,
+      "flat_texture_noise": 0.560907244682312
+    },
+    {
+      "frame": 63,
+      "time_sec": 2.625,
+      "blockiness": 12.276331901550293,
+      "ringing": 0.11042433467986054,
+      "banding_ratio": 0.5452211690363349,
+      "flat_texture_noise": 0.5643780827522278
+    },
+    {
+      "frame": 64,
+      "time_sec": 2.667,
+      "blockiness": 12.197491645812988,
+      "ringing": 0.11169943361623326,
+      "banding_ratio": 0.5567277070063694,
+      "flat_texture_noise": 0.5562266707420349
+    },
+    {
+      "frame": 65,
+      "time_sec": 2.708,
+      "blockiness": 12.14919662475586,
+      "ringing": 0.11289527151267419,
+      "banding_ratio": 0.5508105970739423,
+      "flat_texture_noise": 0.5593928694725037
+    },
+    {
+      "frame": 66,
+      "time_sec": 2.75,
+      "blockiness": 12.064186096191406,
+      "ringing": 0.11139064299685031,
+      "banding_ratio": 0.5507758790021606,
+      "flat_texture_noise": 0.5425629019737244
+    },
+    {
+      "frame": 67,
+      "time_sec": 2.792,
+      "blockiness": 12.024383544921875,
+      "ringing": 0.11284059252654861,
+      "banding_ratio": 0.54953712822533,
+      "flat_texture_noise": 0.5506996512413025
+    },
+    {
+      "frame": 68,
+      "time_sec": 2.833,
+      "blockiness": 12.00667953491211,
+      "ringing": 0.11370840991437997,
+      "banding_ratio": 0.5570349761526232,
+      "flat_texture_noise": 0.5399734973907471
+    },
+    {
+      "frame": 69,
+      "time_sec": 2.875,
+      "blockiness": 11.870502471923828,
+      "ringing": 0.11463999720269756,
+      "banding_ratio": 0.5486760899860641,
+      "flat_texture_noise": 0.5487457513809204
+    },
+    {
+      "frame": 70,
+      "time_sec": 2.917,
+      "blockiness": 11.786882400512695,
+      "ringing": 0.1133535596925918,
+      "banding_ratio": 0.5698776154757205,
+      "flat_texture_noise": 0.5457185506820679
+    },
+    {
+      "frame": 71,
+      "time_sec": 2.958,
+      "blockiness": 11.803770065307617,
+      "ringing": 0.11539714659106264,
+      "banding_ratio": 0.564006321612011,
+      "flat_texture_noise": 0.5447126030921936
+    },
+    {
+      "frame": 72,
+      "time_sec": 3.0,
+      "blockiness": 11.769052505493164,
+      "ringing": 0.11514350491467074,
+      "banding_ratio": 0.5642038719873568,
+      "flat_texture_noise": 0.5336830019950867
+    },
+    {
+      "frame": 73,
+      "time_sec": 3.042,
+      "blockiness": 11.765581130981445,
+      "ringing": 0.11587191430207978,
+      "banding_ratio": 0.5565529622980251,
+      "flat_texture_noise": 0.5412454605102539
+    },
+    {
+      "frame": 74,
+      "time_sec": 3.083,
+      "blockiness": 11.771465301513672,
+      "ringing": 0.11501517374274059,
+      "banding_ratio": 0.5530912659470069,
+      "flat_texture_noise": 0.5306512713432312
+    },
+    {
+      "frame": 75,
+      "time_sec": 3.125,
+      "blockiness": 11.745896339416504,
+      "ringing": 0.11534980859520494,
+      "banding_ratio": 0.5441234665611397,
+      "flat_texture_noise": 0.5322088003158569
+    },
+    {
+      "frame": 76,
+      "time_sec": 3.167,
+      "blockiness": 11.759312629699707,
+      "ringing": 0.11627742257028822,
+      "banding_ratio": 0.5523267229530728,
+      "flat_texture_noise": 0.5254954695701599
+    },
+    {
+      "frame": 77,
+      "time_sec": 3.208,
+      "blockiness": 11.766437530517578,
+      "ringing": 0.11638077506501449,
+      "banding_ratio": 0.5457451058729524,
+      "flat_texture_noise": 0.5263022184371948
+    },
+    {
+      "frame": 78,
+      "time_sec": 3.25,
+      "blockiness": 11.704521179199219,
+      "ringing": 0.11461248378206926,
+      "banding_ratio": 0.5412862246923382,
+      "flat_texture_noise": 0.5140007734298706
+    },
+    {
+      "frame": 79,
+      "time_sec": 3.292,
+      "blockiness": 11.708906173706055,
+      "ringing": 0.11552523208601859,
+      "banding_ratio": 0.5359464250541659,
+      "flat_texture_noise": 0.5082830190658569
+    },
+    {
+      "frame": 80,
+      "time_sec": 3.333,
+      "blockiness": 11.727365493774414,
+      "ringing": 0.1154044205505805,
+      "banding_ratio": 0.5220907297830375,
+      "flat_texture_noise": 0.4971868097782135
+    },
+    {
+      "frame": 81,
+      "time_sec": 3.375,
+      "blockiness": 11.677919387817383,
+      "ringing": 0.11557572850542112,
+      "banding_ratio": 0.5208958208358329,
+      "flat_texture_noise": 0.505389928817749
+    },
+    {
+      "frame": 82,
+      "time_sec": 3.417,
+      "blockiness": 11.682467460632324,
+      "ringing": 0.11459621167421233,
+      "banding_ratio": 0.5282021151586369,
+      "flat_texture_noise": 0.4988047778606415
+    },
+    {
+      "frame": 83,
+      "time_sec": 3.458,
+      "blockiness": 11.7586669921875,
+      "ringing": 0.1155733653141606,
+      "banding_ratio": 0.5212347620920174,
+      "flat_texture_noise": 0.500056803226471
+    },
+    {
+      "frame": 84,
+      "time_sec": 3.5,
+      "blockiness": 11.847597122192383,
+      "ringing": 0.11625445541069038,
+      "banding_ratio": 0.5181295819298594,
+      "flat_texture_noise": 0.454123318195343
+    },
+    {
+      "frame": 85,
+      "time_sec": 3.542,
+      "blockiness": 11.844478607177734,
+      "ringing": 0.11673948566368378,
+      "banding_ratio": 0.5103880831046649,
+      "flat_texture_noise": 0.5030295848846436
+    },
+    {
+      "frame": 86,
+      "time_sec": 3.583,
+      "blockiness": 11.719391822814941,
+      "ringing": 0.11466252031017497,
+      "banding_ratio": 0.5137991779213154,
+      "flat_texture_noise": 0.4534677565097809
+    },
+    {
+      "frame": 87,
+      "time_sec": 3.625,
+      "blockiness": 11.787203788757324,
+      "ringing": 0.11614184939590927,
+      "banding_ratio": 0.509504213207917,
+      "flat_texture_noise": 0.4547438621520996
+    },
+    {
+      "frame": 88,
+      "time_sec": 3.667,
+      "blockiness": 11.804374694824219,
+      "ringing": 0.11703828983505873,
+      "banding_ratio": 0.513411484204252,
+      "flat_texture_noise": 0.4544779658317566
+    },
+    {
+      "frame": 89,
+      "time_sec": 3.708,
+      "blockiness": 11.808244705200195,
+      "ringing": 0.11695753309602348,
+      "banding_ratio": 0.5009819324430479,
+      "flat_texture_noise": 0.4567241966724396
+    },
+    {
+      "frame": 90,
+      "time_sec": 3.75,
+      "blockiness": 11.827737808227539,
+      "ringing": 0.11366399072661665,
+      "banding_ratio": 0.4684014869888476,
+      "flat_texture_noise": 0.48697516322135925
+    },
+    {
+      "frame": 91,
+      "time_sec": 3.792,
+      "blockiness": 11.822980880737305,
+      "ringing": 0.11534849955595493,
+      "banding_ratio": 0.4659248956884562,
+      "flat_texture_noise": 0.4370093047618866
+    },
+    {
+      "frame": 92,
+      "time_sec": 3.833,
+      "blockiness": 11.924263000488281,
+      "ringing": 0.11747385665506035,
+      "banding_ratio": 0.47356872132455613,
+      "flat_texture_noise": 0.42426905035972595
+    },
+    {
+      "frame": 93,
+      "time_sec": 3.875,
+      "blockiness": 11.836687088012695,
+      "ringing": 0.11666200777278667,
+      "banding_ratio": 0.4707162643450732,
+      "flat_texture_noise": 0.42132267355918884
+    },
+    {
+      "frame": 94,
+      "time_sec": 3.917,
+      "blockiness": 11.836837768554688,
+      "ringing": 0.11703346788365589,
+      "banding_ratio": 0.4702755905511811,
+      "flat_texture_noise": 0.41437602043151855
+    },
+    {
+      "frame": 95,
+      "time_sec": 3.958,
+      "blockiness": 11.896345138549805,
+      "ringing": 0.11808292235785223,
+      "banding_ratio": 0.4637397099176793,
+      "flat_texture_noise": 0.4188268184661865
+    },
+    {
+      "frame": 96,
+      "time_sec": 4.0,
+      "blockiness": 11.909048080444336,
+      "ringing": 0.1208600696881256,
+      "banding_ratio": 0.46621621621621623,
+      "flat_texture_noise": 0.4133031964302063
+    }
+  ],
+  "flicker_spikes": [
+    {
+      "frame": 49,
+      "time_sec": 2.042,
+      "mean_diff": 5.850482940673828,
+      "p95_diff": 21.0,
+      "ssim_proxy": 0.9770569205284119
+    },
+    {
+      "frame": 74,
+      "time_sec": 3.083,
+      "mean_diff": 5.510750770568848,
+      "p95_diff": 18.0,
+      "ssim_proxy": 0.9783892035484314
+    },
+    {
+      "frame": 94,
+      "time_sec": 3.917,
+      "mean_diff": 4.982243061065674,
+      "p95_diff": 16.0,
+      "ssim_proxy": 0.9804617762565613
+    }
+  ],
+  "flicker_stats": {
+    "mean": 3.6672355607151985,
+    "std": 0.6555134235521761
+  }
+}

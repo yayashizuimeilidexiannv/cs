@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>玻璃水珠 · 全息凝露</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #05070d;
+    }
+    canvas { display: block; touch-action: none; }
+    .hint {
+      position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+      z-index: 2;
+      font: 12px/1.5 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: rgba(255, 255, 255, 0.35);
+      letter-spacing: 0.12em;
+      pointer-events: none;
+      user-select: none;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.4);
+    }
+  </style>
+</head>
+<body>
+  <div class="hint">点击 / 触摸 凝结水珠 · 水珠随重力滑落并合并</div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.js"
+    }
+  }
+  </script>
+
+  <script type="module">
+    import * as THREE from "three";
+
+    const isMobile = window.innerWidth < 768 || navigator.maxTouchPoints > 0;
+    const MAX_DROPS = isMobile ? 28 : 52;
+
+    // ============================================================
+    // CONFIG — 可调参数（中文注释）
+    // ============================================================
+    const CONFIG = {
+      maxDrops: MAX_DROPS,
+
+      // --- 物理（模拟玻璃上缓慢滑落）---
+      gravity: 0.0000075,         // 重力加速度（归一化 / ms²），越小越慢
+      friction: 0.992,            // 玻璃摩擦（越小减速越快，滑落更黏滞）
+      drift: 0.0000035,           // 横向随机漂移
+      maxSpeed: 0.000115,         // 滑落速度上限（限制最快滑速）
+      pinRadius: 0.011,           // 小于此半径的水珠几乎被表面张力钉住不动
+      slideRadius: 0.030,         // 达到此半径重力才完全生效（大水珠才明显滑落）
+      mergeFactor: 0.80,          // 合并距离系数
+
+      // --- 凝结 / 交互 ---
+      spawnIntervalMin: 1100,     // 随机凝结间隔 ms
+      spawnIntervalMax: 2600,
+      initialDrops: isMobile ? 16 : 28,
+      clickBurst: isMobile ? 5 : 9,
+      pointerForce: 0.00013,      // 鼠标扰动力
+      pointerRadius: 0.13,        // 扰动半径（归一化）
+
+      // --- 水痕 ---
+      trailDecay: 0.955,          // 水痕衰减（越接近1越持久）
+      trailScale: 0.5,            // 水痕 FBO 分辨率比
+      trailStampInterval: 32,     // 采样间隔 ms
+      trailHistory: 10,           // 每滴保留的历史点
+
+      // --- 光学（真实玻璃透镜：折射为主 + 边缘反射 + 全息薄膜彩虹）---
+      refraction: 3.5,            // 折射/透镜位移强度（乘以珠半径，越大背景扭曲越强）
+      chromatic: 0.15,            // 色散（R/G/B 折射率差），产生自然彩虹散射
+      fresnel: 1.2,               // 菲涅尔边缘反射强度（透明/反光关键）
+      fringe: 1.5,                // 全息薄膜彩虹强度（边缘浓、中心淡）
+      rimWidth: 0.008,            // 外缘亮虹线宽度（UV，相对珠半径的一圈）
+      outline: 0.45,              // 外缘暗轮廓，帮助从背景浮出
+      specPower: 120.0,           // 高光锐度（越大高光越小越亮）
+      specStrength: 3.0,          // 高光强度
+      shadowStrength: 0.35,       // 投影强度
+      sminK: 0.015,               // metaball 融合平滑度
+
+      dprMax: isMobile ? 1.0 : 1.6,
+    };
+
+    // ============================================================
+    // GLSL 公共片段
+    // ============================================================
+    const GLSL_HASH = /* glsl */ `
+      float hash21(vec2 p) {
+        p = fract(p * vec2(234.34, 435.345));
+        p += dot(p, p + 34.23);
+        return fract(p.x * p.y);
+      }
+      float valueNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash21(i);
+        float b = hash21(i + vec2(1.0, 0.0));
+        float c = hash21(i + vec2(0.0, 1.0));
+        float d = hash21(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+      float fbm(vec2 p) {
+        float v = 0.0, a = 0.5;
+        for (int i = 0; i < 4; i++) {
+          v += a * valueNoise(p);
+          p *= 2.0; a *= 0.5;
+        }
+        return v;
+      }
+    `;
+
+    const GLSL_SMIN = /* glsl */ `
+      float smin(float a, float b, float k) {
+        float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+        return mix(b, a, h) - k * h * (1.0 - h);
+      }
+    `;
+
+    // ============================================================
+    // 全局状态
+    // ============================================================
+    let renderer, camera;
+    let bgTarget, trailA, trailB, trailRead, trailWrite;
+    let bgScene, bgCamera, bgMaterial;
+    let trailDecayScene, trailDecayMat;
+    let stampScene, stampCamera, stampMesh, stampMat;
+    let glassScene, glassMat;
+    let W, H, dpr;
+    let droplets = [];
+    let lastFrame = 0;
+    let nextSpawn = 0;
+    let pointer = { x: 0.5, y: 0.5, active: false };
+
+    const dropData = new Array(MAX_DROPS).fill(null).map(() => new THREE.Vector4());
+    const dropExtra = new Array(MAX_DROPS).fill(null).map(() => new THREE.Vector4());
+
+    // ============================================================
+    // 工具
+    // ============================================================
+    const rand = (a, b) => a + Math.random() * (b - a);
+    const cbrtVol = (r1, r2) => Math.cbrt(r1 * r1 * r1 + r2 * r2 * r2);
+
+    // ============================================================
+    // 水珠工厂 / 物理
+    // shape: 0 圆珠 · 1 拉长水滴 · 2 有机不规则
+    // ============================================================
+    function createDrop(o = {}) {
+      const shape = o.shape ?? (Math.random() < 0.5 ? 0 : Math.random() < 0.62 ? 1 : 2);
+      const vx = o.vx ?? rand(-0.00002, 0.00002);
+      const vy = o.vy ?? rand(0.00000, 0.00003);
+      const aspect = shape === 1 ? rand(1.9, 3.6) : rand(0.94, 1.14);
+      const rotation = shape === 1
+        ? Math.atan2(vy || 0.001, vx || 0.0001) + Math.PI / 2
+        : rand(0, Math.PI * 2);
+      return {
+        x: o.x ?? rand(0.06, 0.94),
+        y: o.y ?? rand(0.02, 0.4),
+        vx, vy,
+        radius: o.radius ?? rand(0.007, 0.02),
+        aspect, rotation, shape,
+        seed: rand(0, 100),
+        trail: [],
+        lastStamp: 0,
+      };
+    }
+
+    function spawnDrop(o) {
+      if (droplets.length >= CONFIG.maxDrops) return;
+      droplets.push(createDrop(o));
+    }
+
+    function spawnBurst(x, y) {
+      for (let i = 0; i < CONFIG.clickBurst; i++) {
+        if (droplets.length >= CONFIG.maxDrops) break;
+        const a = rand(0, Math.PI * 2);
+        const dist = rand(0, 0.018);
+        spawnDrop({
+          x: x + Math.cos(a) * dist,
+          y: y + Math.sin(a) * dist,
+          radius: rand(0.005, 0.013),
+          shape: 0,
+          vx: rand(-0.00003, 0.00003),
+          vy: rand(0.00001, 0.00005),
+        });
+      }
+    }
+
+    function mergeDrops() {
+      for (let i = 0; i < droplets.length; i++) {
+        for (let j = i + 1; j < droplets.length; j++) {
+          const a = droplets[i], b = droplets[j];
+          const dx = b.x - a.x, dy = b.y - a.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < (a.radius + b.radius) * CONFIG.mergeFactor && dist > 1e-6) {
+            const mA = a.radius ** 3, mB = b.radius ** 3, m = mA + mB;
+            a.x = (a.x * mA + b.x * mB) / m;
+            a.y = (a.y * mA + b.y * mB) / m;
+            a.vx = (a.vx * mA + b.vx * mB) / m;
+            a.vy = (a.vy * mA + b.vy * mB) / m;
+            a.radius = Math.min(cbrtVol(a.radius, b.radius), 0.055);
+            a.aspect = Math.max(a.aspect, b.aspect) * 0.9 + rand(0.95, 1.08) * 0.1;
+            a.shape = a.radius > 0.03 ? 2 : a.shape;
+            a.rotation = Math.atan2(a.vy, a.vx + 1e-6) + Math.PI / 2;
+            a.trail = [...a.trail, ...b.trail].slice(-CONFIG.trailHistory);
+            droplets.splice(j, 1);
+            j--;
+          }
+        }
+      }
+    }
+
+    function updateDrops(dt, now) {
+      for (let i = droplets.length - 1; i >= 0; i--) {
+        const d = droplets[i];
+
+        if (pointer.active) {
+          const dx = d.x - pointer.x, dy = d.y - pointer.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < CONFIG.pointerRadius && dist > 1e-5) {
+            const f = (1 - dist / CONFIG.pointerRadius) * CONFIG.pointerForce;
+            d.vx += (dx / dist) * f * dt;
+            d.vy += (dy / dist) * f * dt * 0.35;
+          }
+        }
+
+        // 表面张力 vs 重力：小水珠几乎被钉住，越大越易克服张力缓慢滑落
+        const heavy = Math.min(1.0, Math.max(0.0,
+          (d.radius - CONFIG.pinRadius) / (CONFIG.slideRadius - CONFIG.pinRadius)));
+        const heavy2 = heavy * heavy;      // 二次曲线：小水珠受力更弱
+        d.vy += CONFIG.gravity * heavy2 * dt;
+        d.vx += rand(-CONFIG.drift, CONFIG.drift) * heavy2 * dt;
+        d.vx *= CONFIG.friction;
+        d.vy *= CONFIG.friction;
+
+        // 钉扎阻尼：被张力锁住的小水珠速度快速归零，避免整屏缓慢漂移
+        if (heavy2 < 0.04) { d.vx *= 0.9; d.vy *= 0.9; }
+
+        const speed = Math.hypot(d.vx, d.vy);
+        const capV = CONFIG.maxSpeed * (0.35 + 0.65 * heavy); // 大水珠上限更高
+        if (speed > capV) {
+          const s = capV / speed;
+          d.vx *= s; d.vy *= s;
+        }
+
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+
+        if (d.shape === 1) d.rotation = Math.atan2(d.vy, d.vx + 1e-6) + Math.PI / 2;
+
+        if (now - d.lastStamp > CONFIG.trailStampInterval && speed > 0.000009) {
+          d.trail.push({ x: d.x, y: d.y, r: d.radius * 0.5 });
+          if (d.trail.length > CONFIG.trailHistory) d.trail.shift();
+          d.lastStamp = now;
+        }
+
+        if (d.y - d.radius > 1.1 || d.x < -0.12 || d.x > 1.12) droplets.splice(i, 1);
+      }
+
+      mergeDrops();
+
+      if (now > nextSpawn) {
+        spawnDrop();
+        nextSpawn = now + rand(CONFIG.spawnIntervalMin, CONFIG.spawnIntervalMax);
+      }
+    }
+
+    function uploadDropUniforms() {
+      const count = Math.min(droplets.length, MAX_DROPS);
+      for (let i = 0; i < MAX_DROPS; i++) {
+        if (i < count) {
+          const d = droplets[i];
+          dropData[i].set(d.x, 1.0 - d.y, d.radius, d.shape);
+          dropExtra[i].set(d.aspect, d.rotation, d.seed, 0);
+        } else {
+          dropData[i].set(0, 0, 0, -1);
+          dropExtra[i].set(1, 0, 0, 0);
+        }
+      }
+      glassMat.uniforms.uDropCount.value = count;
+    }
+
+    // ============================================================
+    // 渲染目标
+    // ============================================================
+    function makeTarget(w, h, type = THREE.UnsignedByteType) {
+      return new THREE.WebGLRenderTarget(w, h, {
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        format: THREE.RGBAFormat,
+        type,
+      });
+    }
+
+    // ------------------------------------------------------------
+    // 背景：暖橙(右上) + 粉紫 + 中央高光 + 青蓝 → 深蓝黑 + 磨砂颗粒
+    // ------------------------------------------------------------
+    function createBgPass() {
+      bgScene = new THREE.Scene();
+      bgCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      bgMaterial = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uResolution: { value: new THREE.Vector2(W, H) },
+        },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          uniform vec2 uResolution;
+          varying vec2 vUv;
+          ${GLSL_HASH}
+
+          void main() {
+            // 归一化坐标：y=0 顶部, y=1 底部
+            float y = 1.0 - vUv.y;
+            float x = vUv.x;
+
+            // 纵向主渐变 (参考图片：左上青蓝，右上橘黄，中间粉紫，下半部青蓝过渡到深蓝黑)
+            vec3 cTopL   = vec3(0.65, 0.85, 0.95); // 青蓝
+            vec3 cTopR   = vec3(1.00, 0.80, 0.40); // 橘黄
+            vec3 cTop    = mix(cTopL, cTopR, smoothstep(0.2, 0.8, x));
+            
+            vec3 cMid    = vec3(0.88, 0.75, 0.88); // 粉紫
+            vec3 cTeal   = vec3(0.45, 0.65, 0.75); // 青蓝
+            vec3 cBot    = vec3(0.05, 0.10, 0.15); // 深蓝黑
+
+            vec3 col = cTop;
+            col = mix(col, cMid, smoothstep(0.0, 0.3, y));
+            col = mix(col, cTeal, smoothstep(0.3, 0.65, y));
+            col = mix(col, cBot, smoothstep(0.65, 1.0, y));
+
+            // 中央偏上的柔和高光（背光透亮）
+            vec2 bloomC = vec2(0.5, 0.4);
+            float bloom = smoothstep(0.6, 0.0, distance(vUv * vec2(uResolution.x/uResolution.y, 1.0),
+                                                         bloomC * vec2(uResolution.x/uResolution.y, 1.0)));
+            col += vec3(0.9, 0.95, 1.0) * bloom * 0.5;
+
+            // 磨砂：细颗粒 + 低频雾化
+            vec2 px = vUv * uResolution;
+            float grain = hash21(floor(px * 0.9) + floor(uTime * 6.0));
+            col += (grain - 0.5) * 0.06;
+            float frost = fbm(vUv * vec2(3.0, 5.0) + uTime * 0.01);
+            col += (frost - 0.5) * 0.08;
+
+            // 轻微暗角
+            vec2 c = vUv - 0.5;
+            col *= 1.0 - dot(c, c) * 0.3;
+
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `,
+      });
+      bgScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bgMaterial));
+    }
+
+    // ------------------------------------------------------------
+    // 水痕：ping-pong 衰减 + 沿路径盖章
+    // ------------------------------------------------------------
+    function createTrailPass() {
+      trailDecayScene = new THREE.Scene();
+      trailDecayMat = new THREE.ShaderMaterial({
+        uniforms: { uTrail: { value: null }, uDecay: { value: CONFIG.trailDecay } },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform sampler2D uTrail;
+          uniform float uDecay;
+          varying vec2 vUv;
+          void main() {
+            vec4 t = texture2D(uTrail, vUv);
+            gl_FragColor = t * uDecay;
+          }
+        `,
+      });
+      trailDecayScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), trailDecayMat));
+
+      stampScene = new THREE.Scene();
+      stampCamera = new THREE.OrthographicCamera(0, 1, 1, 0, -1, 1);
+      stampCamera.position.z = 1;
+      stampMat = new THREE.ShaderMaterial({
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthTest: false,
+        depthWrite: false,
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+        `,
+        fragmentShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            float d = length(vUv - 0.5);
+            float a = smoothstep(0.5, 0.0, d) * 0.16;
+            gl_FragColor = vec4(0.14, 0.17, 0.24, a);
+          }
+        `,
+      });
+      stampMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), stampMat);
+      stampScene.add(stampMesh);
+    }
+
+    // ------------------------------------------------------------
+    // 玻璃合成：metaball SDF + 折射 + 色散 + 全息边 + 高光 + 投影
+    // ------------------------------------------------------------
+    function createGlassPass() {
+      glassScene = new THREE.Scene();
+      camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+      glassMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uBg: { value: null },
+          uTrail: { value: null },
+          uResolution: { value: new THREE.Vector2(W, H) },
+          uTime: { value: 0 },
+          uDropCount: { value: 0 },
+          uDropData: { value: dropData },
+          uDropExtra: { value: dropExtra },
+          uRefraction: { value: CONFIG.refraction },
+          uChromatic: { value: CONFIG.chromatic },
+          uFresnel: { value: CONFIG.fresnel },
+          uFringe: { value: CONFIG.fringe },
+          uRimWidth: { value: CONFIG.rimWidth },
+          uOutline: { value: CONFIG.outline },
+          uSpecPower: { value: CONFIG.specPower },
+          uSpecStrength: { value: CONFIG.specStrength },
+          uShadowStrength: { value: CONFIG.shadowStrength },
+          uSminK: { value: CONFIG.sminK },
+        },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
+        `,
+        fragmentShader: /* glsl */ `
+          precision highp float;
+          uniform sampler2D uBg;
+          uniform sampler2D uTrail;
+          uniform vec2 uResolution;
+          uniform float uTime;
+          uniform int uDropCount;
+          uniform vec4 uDropData[${MAX_DROPS}];
+          uniform vec4 uDropExtra[${MAX_DROPS}];
+          uniform float uRefraction;
+          uniform float uChromatic;
+          uniform float uFresnel;
+          uniform float uFringe;
+          uniform float uRimWidth;
+          uniform float uOutline;
+          uniform float uSpecPower;
+          uniform float uSpecStrength;
+          uniform float uShadowStrength;
+          uniform float uSminK;
+          varying vec2 vUv;
+
+          ${GLSL_HASH}
+          ${GLSL_SMIN}
+
+          float aspectR() { return uResolution.x / uResolution.y; }
+          vec2 toAspect(vec2 p) { return vec2(p.x * aspectR(), p.y); }
+
+          float dropSDF(vec2 p, vec4 data, vec4 extra) {
+            if (data.w < 0.0) return 1000.0;
+            vec2 local = toAspect(p) - toAspect(data.xy);
+            float r = data.z;
+            float shape = data.w;
+            float c = cos(extra.y), s = sin(extra.y);
+            local = mat2(c, -s, s, c) * local;
+            if (shape < 0.5) {
+              return length(local) - r;
+            } else if (shape < 1.5) {
+              local.y /= max(extra.x, 1.0);
+              return length(local) - r;
+            } else {
+              float ang = atan(local.y, local.x);
+              float mod = r * (1.0 + 0.07 * sin(3.0 * ang + extra.z)
+                                   + 0.045 * sin(5.0 * ang + extra.z * 2.0));
+              return length(local) - mod;
+            }
+          }
+
+          float sceneSDF(vec2 p) {
+            float d = 1000.0;
+            for (int i = 0; i < ${MAX_DROPS}; i++) {
+              if (i >= uDropCount) break;
+              d = smin(d, dropSDF(p, uDropData[i], uDropExtra[i]), uSminK);
+            }
+            return d;
+          }
+
+          // 返回 (距离场 d, 主导水珠半径, 主导水珠随机种子)
+          vec3 sceneSDF2(vec2 p) {
+            float d = 1000.0;
+            float rad = 0.02;
+            float seed = 0.0;
+            for (int i = 0; i < ${MAX_DROPS}; i++) {
+              if (i >= uDropCount) break;
+              float di = dropSDF(p, uDropData[i], uDropExtra[i]);
+              if (di < d) { rad = uDropData[i].z; seed = uDropExtra[i].z; }
+              d = smin(d, di, uSminK);
+            }
+            return vec3(d, rad, seed);
+          }
+
+          // 同时返回最近水珠的半径，用于按尺寸归一化球冠与折射
+          vec2 sceneSDFr(vec2 p) {
+            float d = 1000.0;
+            float rad = 0.02;
+            for (int i = 0; i < ${MAX_DROPS}; i++) {
+              if (i >= uDropCount) break;
+              float di = dropSDF(p, uDropData[i], uDropExtra[i]);
+              if (di < d) rad = uDropData[i].z;
+              d = smin(d, di, uSminK);
+            }
+            return vec2(d, rad);
+          }
+
+          // 全息彩虹：cyan → magenta → yellow → purple
+          vec3 iridescence(float phase) {
+            float h = fract(phase);
+            vec3 c1 = vec3(0.18, 0.96, 1.00); // cyan
+            vec3 c2 = vec3(1.00, 0.28, 0.86); // magenta
+            vec3 c3 = vec3(1.00, 0.93, 0.36); // yellow
+            vec3 c4 = vec3(0.62, 0.36, 1.00); // purple
+            vec3 col = mix(c1, c2, smoothstep(0.0, 0.33, h));
+            col = mix(col, c3, smoothstep(0.33, 0.66, h));
+            col = mix(col, c4, smoothstep(0.66, 1.0, h));
+            return col;
+          }
+
+          vec3 sampleBgChromatic(vec2 uv, vec2 off) {
+            float ab = uChromatic;
+            float r = texture2D(uBg, clamp(uv + off * (1.0 + ab), 0.0, 1.0)).r;
+            float g = texture2D(uBg, clamp(uv + off,             0.0, 1.0)).g;
+            float b = texture2D(uBg, clamp(uv + off * (1.0 - ab), 0.0, 1.0)).b;
+            return vec3(r, g, b);
+          }
+
+          void main() {
+            vec2 uv = vUv;
+            vec3 bg = texture2D(uBg, uv).rgb;
+            float wet = texture2D(uTrail, uv).a;
+
+            float eps = 1.0 / min(uResolution.x, uResolution.y);
+            vec3 dr = sceneSDF2(uv);
+            float d = dr.x;
+            float rad = max(dr.y, 0.004);          // 主导水珠半径
+            float seed = dr.z;                     // 主导水珠种子
+            float dX = sceneSDF(uv + vec2(eps, 0.0));
+            float dY = sceneSDF(uv + vec2(0.0, eps));
+            vec2 grad = vec2(dX - d, dY - d) / eps;
+            vec2 n = length(grad) > 1e-5 ? normalize(grad) : vec2(0.0);
+
+            float aa = eps * 1.5;
+            float bubble = smoothstep(aa, -aa, d);
+
+            // --- 投影（右下方向），在珠体外可见 ---
+            float shadow = smoothstep(rad * 0.9, -rad * 0.2,
+                                      sceneSDF(uv + vec2(rad * 0.28, rad * 0.42)));
+            vec3 col = mix(bg, bg * (1.0 - uShadowStrength), shadow * (1.0 - bubble));
+
+            if (bubble > 0.002) {
+              // 球冠：按珠半径归一化，t=0 边缘 → 1 珠心（大小水珠都圆润）
+              float t = clamp(-d / (rad * 1.02), 0.0, 1.0);
+              float rr = 1.0 - t;                                  // 0 珠心 → 1 边缘
+              vec3 sphN = normalize(vec3(n * pow(rr, 0.7), sqrt(max(1.0 - rr * rr, 0.02))));
+              vec3 I = vec3(0.0, 0.0, -1.0);
+
+              // --- 色散折射（水 IOR≈1.33）：R/G/B 折射率不同 → 自然彩虹散射，透明为主 ---
+              float eta = 0.75;
+              float dsp = uChromatic;
+              float k = uRefraction * rad * (0.3 + rr * 1.0);      // 位移随半径缩放
+              vec2 oR = refract(I, sphN, eta - dsp).xy;
+              vec2 oG = refract(I, sphN, eta).xy;
+              vec2 oB = refract(I, sphN, eta + dsp).xy;
+              vec3 refr;
+              refr.r = texture2D(uBg, clamp(uv + oR * k, 0.0, 1.0)).r;
+              refr.g = texture2D(uBg, clamp(uv + oG * k, 0.0, 1.0)).g;
+              refr.b = texture2D(uBg, clamp(uv + oB * k, 0.0, 1.0)).b;
+
+              // 径向遮罩：mEdge 外侧带，mRim 极外亮反射环
+              float mEdge = smoothstep(0.32, 0.97, rr);
+              float mRim  = smoothstep(0.82, 0.99, rr);
+              float fres  = pow(1.0 - max(sphN.z, 0.0), 3.0);
+
+              // --- 透明玻璃体：边缘做透镜暗环，中心保持通透 ---
+              vec3 glass = refr * (1.0 - mEdge * 0.26);
+
+              // --- 全息薄膜彩虹：同心色带（fres 决定带数），中心淡边缘浓 ---
+              float bands = fres * 2.6 + rr * 1.3 + seed * 0.6 + uTime * 0.03;
+              vec3 irid = iridescence(bands);
+              float iridAmt = uFringe * (0.16 + 0.72 * mEdge);
+              glass = mix(glass, irid, clamp(iridAmt, 0.0, 0.86));           // 上色（非纯叠加，避免发白）
+
+              // --- 菲涅尔亮反射环：仅极外圈捕捉天光，产生通透反光 ---
+              vec3 skyRef = texture2D(uBg, clamp(uv - n * rad * 2.5, 0.0, 1.0)).rgb;
+              skyRef = skyRef * 1.25 + vec3(0.16, 0.19, 0.24);
+              glass = mix(glass, skyRef, clamp(mRim * uFresnel, 0.0, 1.0));
+
+              // --- 高光：左上主光锐亮点 + 宽柔水泽 + 右下补光 ---
+              vec3 lightDir = normalize(vec3(-0.5, 0.6, 0.8));
+              vec3 viewDir = vec3(0.0, 0.0, 1.0);
+              vec3 hv1 = normalize(lightDir + viewDir);
+              vec3 hv2 = normalize(normalize(vec3(0.5, -0.4, 0.7)) + viewDir);
+              
+              float ndoth1 = max(dot(sphN, hv1), 0.0);
+              float specA = pow(ndoth1, uSpecPower);
+              float sheen = pow(ndoth1, uSpecPower * 0.15) * 0.2;
+              float specB = pow(max(dot(sphN, hv2), 0.0), uSpecPower * 0.5) * 0.25;
+              
+              // 星芒效果 (4-point star on the highlight)
+              vec2 hlDir = vec2(-0.35, 0.45); // 光源在 xy 的大致投影
+              vec2 delta = sphN.xy - hlDir;
+              // 旋转 45 度的十字
+              float d1 = abs(delta.x + delta.y) * 0.707;
+              float d2 = abs(delta.x - delta.y) * 0.707;
+              float star = (exp(-d1 * 40.0) + exp(-d2 * 40.0)) * exp(-length(delta)*15.0);
+              // 仅在较大水珠上显示星芒
+              float starMask = smoothstep(0.015, 0.025, rad);
+              float specStar = star * 2.5 * starMask;
+
+              float spec = (specA + specB) * uSpecStrength + sheen + specStar;
+
+              glass += vec3(spec);
+
+              // --- 内缘暗环（亮环内侧），强化立体轮廓 ---
+              float innerDark = smoothstep(0.5, 0.82, rr) * (1.0 - mRim) * 0.18;
+              glass *= 1.0 - innerDark;
+
+              col = mix(col, glass, bubble);
+            }
+
+            // --- 外缘暗轮廓：与背景分离 ---
+            float outline = smoothstep(0.0035, 0.0, abs(d + 0.002)) * uOutline;
+            col *= 1.0 - outline * (1.0 - bubble);
+
+            // --- 湿润水痕：轻微压暗 + 冷色 ---
+            col = mix(col, col * (1.0 - wet * 0.26) + vec3(0.03, 0.04, 0.06) * wet, wet);
+
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `,
+      });
+      glassScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), glassMat));
+    }
+
+    // ============================================================
+    // 渲染流程
+    // ============================================================
+    function renderBackground(t) {
+      bgMaterial.uniforms.uTime.value = t * 0.001;
+      bgMaterial.uniforms.uResolution.value.set(W, H);
+      renderer.setRenderTarget(bgTarget);
+      renderer.render(bgScene, bgCamera);
+    }
+
+    function renderTrails() {
+      trailDecayMat.uniforms.uTrail.value = trailRead.texture;
+      renderer.setRenderTarget(trailWrite);
+      renderer.autoClear = false;
+      renderer.setClearColor(0x000000, 0);
+      renderer.clear();
+      renderer.render(trailDecayScene, bgCamera);
+
+      const m = Math.min(W, H);
+      for (const d of droplets) {
+        for (const pt of d.trail) {
+          const size = pt.r * 2.4;
+          stampMesh.scale.set(size * m / W, size * m / H, 1);
+          stampMesh.position.set(pt.x, 1.0 - pt.y, 0);
+          renderer.render(stampScene, stampCamera);
+        }
+      }
+      renderer.autoClear = true;
+
+      const tmp = trailRead; trailRead = trailWrite; trailWrite = tmp;
+    }
+
+    function renderGlass(t) {
+      glassMat.uniforms.uBg.value = bgTarget.texture;
+      glassMat.uniforms.uTrail.value = trailRead.texture;
+      glassMat.uniforms.uTime.value = t * 0.001;
+      glassMat.uniforms.uResolution.value.set(W, H);
+      renderer.setRenderTarget(null);
+      renderer.render(glassScene, camera);
+    }
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, CONFIG.dprMax);
+      W = Math.floor(window.innerWidth);
+      H = Math.floor(window.innerHeight);
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(W, H, false);
+
+      bgTarget?.dispose(); trailA?.dispose(); trailB?.dispose();
+      bgTarget = makeTarget(Math.floor(W * dpr), Math.floor(H * dpr));
+      const tw = Math.max(1, Math.floor(W * dpr * CONFIG.trailScale));
+      const th = Math.max(1, Math.floor(H * dpr * CONFIG.trailScale));
+      trailA = makeTarget(tw, th);
+      trailB = makeTarget(tw, th);
+      trailRead = trailA; trailWrite = trailB;
+
+      renderer.setRenderTarget(trailRead); renderer.setClearColor(0x000000, 0); renderer.clear();
+      renderer.setRenderTarget(trailWrite); renderer.clear();
+      renderer.setRenderTarget(null);
+
+      bgMaterial.uniforms.uResolution.value.set(W, H);
+      glassMat.uniforms.uResolution.value.set(W, H);
+    }
+
+    function init() {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+      renderer.setClearColor(0x05070d, 1);
+      document.body.appendChild(renderer.domElement);
+
+      createBgPass();
+      createTrailPass();
+      createGlassPass();
+      resize();
+
+      for (let i = 0; i < CONFIG.initialDrops; i++) spawnDrop();
+      nextSpawn = performance.now() + rand(CONFIG.spawnIntervalMin, CONFIG.spawnIntervalMax);
+
+      window.addEventListener("resize", resize);
+
+      const setPointer = (cx, cy) => { pointer.x = cx / W; pointer.y = cy / H; pointer.active = true; };
+      const el = renderer.domElement;
+      el.addEventListener("pointermove", (e) => setPointer(e.clientX, e.clientY));
+      el.addEventListener("pointerdown", (e) => { setPointer(e.clientX, e.clientY); spawnBurst(pointer.x, pointer.y); });
+      el.addEventListener("pointerup", () => { pointer.active = false; });
+      el.addEventListener("pointerleave", () => { pointer.active = false; });
+
+      requestAnimationFrame(loop);
+    }
+
+    function loop(now) {
+      requestAnimationFrame(loop);
+      const dt = lastFrame ? Math.min(now - lastFrame, 50) : 16;
+      lastFrame = now;
+
+      updateDrops(dt, now);
+      uploadDropUniforms();
+      renderBackground(now);
+      renderTrails();
+      renderGlass(now);
+    }
+
+    init();
+  </script>
+</body>
+</html>

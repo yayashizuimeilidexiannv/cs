@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>流体粒子</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0a0a0c;
+    }
+    canvas {
+      position: fixed; inset: 0; z-index: 0;
+      display: block; width: 100%; height: 100%;
+      cursor: crosshair;
+    }
+    .hint {
+      position: fixed; top: 16px; right: 16px; z-index: 1;
+      font: 12px/1.5 system-ui, sans-serif;
+      color: rgba(140, 180, 255, 0.4);
+      letter-spacing: 0.08em;
+      pointer-events: none;
+      user-select: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div class="hint">移动鼠标扰动粒子 · 点击产生涟漪</div>
+
+  <script>
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+
+    // ============================================================
+    // CONFIG — 所有可调参数集中在此，修改数值即可微调效果
+    // ============================================================
+    const CONFIG = {
+      // --- 粒子基础 ---
+      count: 220,              // 粒子数量（移动端可降至 100~150）
+      radiusMin: 1.5,          // 粒子最小半径 (px)
+      radiusMax: 4.5,          // 粒子最大半径 (px)
+      alphaMin: 0.25,          // 最小透明度
+      alphaMax: 0.75,          // 最大透明度（大粒子略亮）
+
+      // --- Perlin 噪声流场 ---
+      noiseScale: 0.003,       // 噪声空间频率，越小漂移越平滑、范围越大
+      noiseSpeed: 0.0004,      // 噪声随时间演化速度，越大变化越快
+      flowStrength: 0.6,       // 流场驱动强度
+      flowLerp: 0.03,          // 速度趋近流场的缓动系数 (0~1)，越小越"惰性"
+      damping: 0.98,           // 全局速度阻尼，越接近 1 惯性越强
+
+      // --- 边界 ---
+      edgeMargin: 80,          // 距边缘多少 px 开始施加软反弹力
+      edgeForce: 0.08,         // 边界反弹力强度
+
+      // --- 星座连线 ---
+      linkDistance: 120,       // 连线最大距离 (px)，超出则不连接
+      linkAlphaMax: 0.35,      // 最近距离时的连线最大透明度
+      linkWidth: 0.5,          // 连线线宽 (px)
+
+      // --- 鼠标排斥 ---
+      repelRadius: 150,        // 排斥力作用半径 (px)
+      repelForce: 1.8,         // 排斥力峰值强度
+      mouseLerp: 0.12,         // 鼠标坐标平滑系数，避免力场抖动
+
+      // --- 点击涟漪 ---
+      rippleCount: 32,         // 每次点击发射的涟漪粒子数
+      rippleSpeed: 3.5,        // 涟漪粒子初始扩散速度
+      rippleLife: 900,         // 涟漪粒子生命周期 (ms)
+      rippleRadius: 2,         // 涟漪粒子半径 (px)
+      rippleDamping: 0.985,    // 涟漪速度衰减
+
+      // --- 渲染 ---
+      trailAlpha: 0.18,        // 拖尾透明度 (0~1)，越小拖尾越长
+      glowMultiplier: 3,       // 辉光外圈相对半径的倍数
+      blendMode: "lighter",    // 粒子混合模式：'lighter' 或 'screen'
+    };
+
+    // 渐变色锚点：深邃蓝 → 紫罗兰 → 极光绿
+    const COLORS = [
+      [20, 40, 120],
+      [90, 50, 180],
+      [40, 220, 160]
+    ];
+
+    let W, H, particles = [], ripples = [];
+    let noiseTime = 0;
+    let lastTime = 0;
+
+    const mouse = {
+      x: null, y: null,
+      tx: null, ty: null,
+      active: false
+    };
+
+    // ============================================================
+    // 工具函数
+    // ============================================================
+    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function distSq(ax, ay, bx, by) {
+      const dx = ax - bx, dy = ay - by;
+      return dx * dx + dy * dy;
+    }
+
+    function mixColor(t) {
+      t = clamp(t, 0, 1);
+      const seg = t * 2;
+      const i = Math.min(1, seg | 0);
+      const f = seg - i;
+      const a = COLORS[i], b = COLORS[i + 1];
+      return [
+        (a[0] + (b[0] - a[0]) * f) | 0,
+        (a[1] + (b[1] - a[1]) * f) | 0,
+        (a[2] + (b[2] - a[2]) * f) | 0
+      ];
+    }
+
+    // ============================================================
+    // 2D Perlin Noise — 经典实现，返回 [-1, 1]
+    // ============================================================
+    const PERM = new Uint8Array(512);
+    (function initPerm() {
+      const p = new Uint8Array(256);
+      for (let i = 0; i < 256; i++) p[i] = i;
+      // Fisher-Yates 洗牌
+      for (let i = 255; i > 0; i--) {
+        const j = (Math.random() * (i + 1)) | 0;
+        const tmp = p[i]; p[i] = p[j]; p[j] = tmp;
+      }
+      for (let i = 0; i < 512; i++) PERM[i] = p[i & 255];
+    })();
+
+    function fade(t) { return t * t * t * (t * (t * 6 - 15) + 10); }
+    function grad(hash, x, y) {
+      const h = hash & 3;
+      const u = h < 2 ? x : y;
+      const v = h < 2 ? y : x;
+      return ((h & 1) ? -u : u) + ((h & 2) ? -v : v) * 0.5;
+    }
+
+    function noise2D(x, y) {
+      const xi = Math.floor(x) & 255;
+      const yi = Math.floor(y) & 255;
+      const xf = x - Math.floor(x);
+      const yf = y - Math.floor(y);
+      const u = fade(xf);
+      const v = fade(yf);
+
+      const aa = PERM[PERM[xi] + yi];
+      const ab = PERM[PERM[xi] + yi + 1];
+      const ba = PERM[PERM[xi + 1] + yi];
+      const bb = PERM[PERM[xi + 1] + yi + 1];
+
+      const x1 = lerp(grad(aa, xf, yf), grad(ba, xf - 1, yf), u);
+      const x2 = lerp(grad(ab, xf, yf - 1), grad(bb, xf - 1, yf - 1), u);
+      return lerp(x1, x2, v);
+    }
+
+    // ============================================================
+    // 空间网格 — 加速星座连线的近邻搜索
+    // ============================================================
+    class SpatialGrid {
+      constructor(cellSize) {
+        this.cellSize = cellSize;
+        this.cols = 0;
+        this.rows = 0;
+        this.cells = [];
+      }
+
+      resize(width, height) {
+        this.cols = Math.ceil(width / this.cellSize) + 1;
+        this.rows = Math.ceil(height / this.cellSize) + 1;
+        this.cells = new Array(this.cols * this.rows);
+        for (let i = 0; i < this.cells.length; i++) this.cells[i] = [];
+      }
+
+      clear() {
+        for (let i = 0; i < this.cells.length; i++) this.cells[i].length = 0;
+      }
+
+      _key(col, row) {
+        if (col < 0 || row < 0 || col >= this.cols || row >= this.rows) return -1;
+        return row * this.cols + col;
+      }
+
+      insert(particle, index) {
+        const col = (particle.x / this.cellSize) | 0;
+        const row = (particle.y / this.cellSize) | 0;
+        const key = this._key(col, row);
+        if (key >= 0) this.cells[key].push(index);
+      }
+
+      // 返回候选近邻索引（同格 + 相邻 8 格）
+      getNeighbors(x, y) {
+        const col = (x / this.cellSize) | 0;
+        const row = (y / this.cellSize) | 0;
+        const result = [];
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const key = this._key(col + dx, row + dy);
+            if (key >= 0) {
+              const cell = this.cells[key];
+              for (let i = 0; i < cell.length; i++) result.push(cell[i]);
+            }
+          }
+        }
+        return result;
+      }
+    }
+
+    const grid = new SpatialGrid(CONFIG.linkDistance);
+
+    // ============================================================
+    // 主粒子
+    // ============================================================
+    class Particle {
+      constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.vx = (Math.random() - 0.5) * 0.5;
+        this.vy = (Math.random() - 0.5) * 0.5;
+        this.radius = lerp(CONFIG.radiusMin, CONFIG.radiusMax, Math.random());
+        this.colorT = Math.random();
+        const sizeRatio = (this.radius - CONFIG.radiusMin) / (CONFIG.radiusMax - CONFIG.radiusMin);
+        this.alpha = lerp(CONFIG.alphaMin, CONFIG.alphaMax, sizeRatio);
+        [this.r, this.g, this.b] = mixColor(this.colorT);
+      }
+
+      // 采样 Perlin 噪声，得到流场目标速度
+      flowField(time) {
+        const ns = CONFIG.noiseScale;
+        const nx = this.x * ns + time;
+        const ny = this.y * ns + time * 0.7;
+        const angle = noise2D(nx, ny) * Math.PI * 2;
+        return {
+          x: Math.cos(angle) * CONFIG.flowStrength,
+          y: Math.sin(angle) * CONFIG.flowStrength
+        };
+      }
+
+      // 鼠标排斥力（smoothstep 衰减）
+      repel(mx, my) {
+        const dx = this.x - mx;
+        const dy = this.y - my;
+        const dSq = dx * dx + dy * dy;
+        const r = CONFIG.repelRadius;
+        if (dSq >= r * r || dSq === 0) return;
+
+        const d = Math.sqrt(dSq);
+        const t = 1 - d / r;
+        const strength = CONFIG.repelForce * t * t; // smoothstep 平方衰减
+        this.vx += (dx / d) * strength;
+        this.vy += (dy / d) * strength;
+      }
+
+      // 边界软反弹
+      edges() {
+        const m = CONFIG.edgeMargin;
+        const f = CONFIG.edgeForce;
+        if (this.x < m) this.vx += f * (1 - this.x / m);
+        if (this.x > W - m) this.vx -= f * (1 - (W - this.x) / m);
+        if (this.y < m) this.vy += f * (1 - this.y / m);
+        if (this.y > H - m) this.vy -= f * (1 - (H - this.y) / m);
+      }
+
+      update(time, mx, my) {
+        const flow = this.flowField(time);
+        this.vx += (flow.x - this.vx) * CONFIG.flowLerp;
+        this.vy += (flow.y - this.vy) * CONFIG.flowLerp;
+
+        if (mx != null) this.repel(mx, my);
+
+        this.vx *= CONFIG.damping;
+        this.vy *= CONFIG.damping;
+        this.edges();
+
+        this.x += this.vx;
+        this.y += this.vy;
+
+        this.x = clamp(this.x, 0, W);
+        this.y = clamp(this.y, 0, H);
+      }
+
+      draw() {
+        const { r, g, b, radius, alpha, x, y } = this;
+        const glowR = radius * CONFIG.glowMultiplier;
+
+        // 外层 soft glow
+        const grad = ctx.createRadialGradient(x, y, 0, x, y, glowR);
+        grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${alpha * 0.6})`);
+        grad.addColorStop(0.4, `rgba(${r}, ${g}, ${b}, ${alpha * 0.15})`);
+        grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(x, y, glowR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 内层实心 + shadowBlur 霓虹
+        ctx.shadowBlur = radius * 3;
+        ctx.shadowColor = `rgba(${r}, ${g}, ${b}, ${alpha * 0.8})`;
+        ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+    }
+
+    // ============================================================
+    // 点击涟漪粒子
+    // ============================================================
+    class Ripple {
+      constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        const angle = Math.random() * Math.PI * 2;
+        const speed = CONFIG.rippleSpeed * (0.7 + Math.random() * 0.6);
+        this.vx = Math.cos(angle) * speed;
+        this.vy = Math.sin(angle) * speed;
+        this.life = CONFIG.rippleLife;
+        this.maxLife = CONFIG.rippleLife;
+        this.colorT = Math.random();
+        [this.r, this.g, this.b] = mixColor(this.colorT);
+        this.radius = CONFIG.rippleRadius * (0.6 + Math.random() * 0.8);
+      }
+
+      update(dt) {
+        this.x += this.vx;
+        this.y += this.vy;
+        this.vx *= CONFIG.rippleDamping;
+        this.vy *= CONFIG.rippleDamping;
+        this.life -= dt;
+      }
+
+      get alive() { return this.life > 0; }
+
+      draw() {
+        const alpha = (this.life / this.maxLife) * 0.8;
+        const { r, g, b, x, y, radius } = this;
+
+        ctx.shadowBlur = radius * 4;
+        ctx.shadowColor = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+    }
+
+    // ============================================================
+    // 初始化
+    // ============================================================
+    function initParticles() {
+      particles = [];
+      for (let i = 0; i < CONFIG.count; i++) {
+        particles.push(new Particle(Math.random() * W, Math.random() * H));
+      }
+    }
+
+    function spawnRipple(x, y) {
+      for (let i = 0; i < CONFIG.rippleCount; i++) {
+        ripples.push(new Ripple(x, y));
+      }
+    }
+
+    function resize() {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+      grid.resize(W, H);
+      if (particles.length === 0) {
+        initParticles();
+      } else {
+        for (const p of particles) {
+          p.x = clamp(p.x, 0, W);
+          p.y = clamp(p.y, 0, H);
+        }
+      }
+    }
+
+    function updateMouse() {
+      if (!mouse.active || mouse.x == null) return;
+      if (mouse.tx == null) {
+        mouse.tx = mouse.x;
+        mouse.ty = mouse.y;
+      } else {
+        mouse.tx = lerp(mouse.tx, mouse.x, CONFIG.mouseLerp);
+        mouse.ty = lerp(mouse.ty, mouse.y, CONFIG.mouseLerp);
+      }
+    }
+
+    // ============================================================
+    // 星座连线绘制
+    // ============================================================
+    function drawLinks() {
+      const maxDist = CONFIG.linkDistance;
+      const maxDistSq = maxDist * maxDist;
+      const drawn = new Set();
+
+      grid.clear();
+      for (let i = 0; i < particles.length; i++) grid.insert(particles[i], i);
+
+      ctx.lineWidth = CONFIG.linkWidth;
+
+      for (let i = 0; i < particles.length; i++) {
+        const a = particles[i];
+        const neighbors = grid.getNeighbors(a.x, a.y);
+
+        for (let n = 0; n < neighbors.length; n++) {
+          const j = neighbors[n];
+          if (j <= i) continue;
+
+          const pairKey = i < j ? i + "," + j : j + "," + i;
+          if (drawn.has(pairKey)) continue;
+
+          const b = particles[j];
+          const dSq = distSq(a.x, a.y, b.x, b.y);
+          if (dSq > maxDistSq) continue;
+
+          drawn.add(pairKey);
+          const dist = Math.sqrt(dSq);
+          const alpha = (1 - dist / maxDist) * CONFIG.linkAlphaMax;
+          const r = ((a.r + b.r) / 2) | 0;
+          const g = ((a.g + b.g) / 2) | 0;
+          const bl = ((a.b + b.b) / 2) | 0;
+
+          ctx.strokeStyle = `rgba(${r}, ${g}, ${bl}, ${alpha})`;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // ============================================================
+    // 主循环
+    // ============================================================
+    function loop(now) {
+      const dt = lastTime ? now - lastTime : 16;
+      lastTime = now;
+
+      // 拖尾清屏
+      ctx.globalCompositeOperation = "source-over";
+      ctx.fillStyle = `rgba(10, 10, 12, ${CONFIG.trailAlpha})`;
+      ctx.fillRect(0, 0, W, H);
+
+      noiseTime += CONFIG.noiseSpeed * dt;
+      updateMouse();
+
+      const mx = mouse.active ? mouse.tx : null;
+      const my = mouse.active ? mouse.ty : null;
+
+      for (const p of particles) p.update(noiseTime, mx, my);
+
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        ripples[i].update(dt);
+        if (!ripples[i].alive) ripples.splice(i, 1);
+      }
+
+      drawLinks();
+
+      ctx.globalCompositeOperation = CONFIG.blendMode;
+      for (const p of particles) p.draw();
+      for (const r of ripples) r.draw();
+      ctx.globalCompositeOperation = "source-over";
+
+      requestAnimationFrame(loop);
+    }
+
+    // ============================================================
+    // 事件
+    // ============================================================
+    canvas.addEventListener("mousemove", e => {
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+      mouse.active = true;
+    });
+
+    canvas.addEventListener("mouseleave", () => {
+      mouse.active = false;
+      mouse.x = mouse.y = null;
+      mouse.tx = mouse.ty = null;
+    });
+
+    canvas.addEventListener("click", e => {
+      spawnRipple(e.clientX, e.clientY);
+    });
+
+    window.addEventListener("resize", resize);
+
+    resize();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

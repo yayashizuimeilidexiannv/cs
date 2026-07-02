@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>李白行迹 · 青莲居士</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: linear-gradient(160deg, #0d1117 0%, #1a1f2e 45%, #0f1419 100%);
+      color: #e8e0d0;
+      font-family: "Noto Serif SC", "Songti SC", serif;
+    }
+
+    #map { width: 100%; height: 100%; }
+
+    .header {
+      position: fixed; top: 0; left: 0; right: 0;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      padding: 20px 24px; pointer-events: none; z-index: 10;
+    }
+
+    .title-block h1 {
+      font-family: "Ma Shan Zheng", cursive;
+      font-size: clamp(1.6rem, 4vw, 2.4rem);
+      font-weight: 400;
+      color: #c9a962;
+      letter-spacing: 0.12em;
+      text-shadow: 0 2px 12px rgba(201, 169, 98, 0.25);
+    }
+
+    .title-block .subtitle {
+      margin-top: 4px;
+      font-size: 0.85rem;
+      color: rgba(232, 224, 208, 0.55);
+      letter-spacing: 0.2em;
+    }
+
+    .year-badge {
+      font-family: "Ma Shan Zheng", cursive;
+      font-size: clamp(2rem, 5vw, 3rem);
+      color: rgba(201, 169, 98, 0.9);
+      line-height: 1;
+      text-align: right;
+    }
+
+    .year-badge span {
+      display: block;
+      font-family: "Noto Serif SC", serif;
+      font-size: 0.75rem;
+      color: rgba(232, 224, 208, 0.45);
+      letter-spacing: 0.3em;
+      margin-top: 4px;
+    }
+
+    .event-card {
+      position: fixed;
+      top: 88px; right: 24px; left: auto;
+      width: min(360px, calc(100vw - 48px));
+      background: rgba(10, 15, 25, 0.88);
+      border-left: 3px solid #c9a962;
+      border-radius: 0 8px 8px 0;
+      padding: 20px 22px;
+      z-index: 10;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+
+    .event-card.hidden {
+      opacity: 0;
+      transform: translateX(12px);
+      pointer-events: none;
+    }
+
+    .event-card.flash {
+      animation: cardFlash 0.65s ease;
+    }
+
+    .event-card.traveling .location {
+      color: rgba(201, 169, 98, 0.75);
+    }
+
+    .event-card.traveling .event-text {
+      color: rgba(232, 224, 208, 0.55);
+      font-style: italic;
+    }
+
+    .event-card .location {
+      font-size: 1.15rem;
+      color: #c9a962;
+      margin-bottom: 4px;
+    }
+
+    .event-card .modern-name {
+      font-size: 0.8rem;
+      color: rgba(232, 224, 208, 0.5);
+      margin-bottom: 12px;
+    }
+
+    .event-card .event-text {
+      font-size: 0.92rem;
+      line-height: 1.75;
+      color: rgba(232, 224, 208, 0.85);
+      margin-bottom: 14px;
+    }
+
+    .event-card .revisit-tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      color: #c9a962;
+      border: 1px solid rgba(201, 169, 98, 0.4);
+      padding: 2px 8px;
+      border-radius: 3px;
+      margin-bottom: 10px;
+    }
+
+    .poem-block {
+      border-top: 1px solid rgba(201, 169, 98, 0.2);
+      padding-top: 14px;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.8s ease, transform 0.8s ease;
+    }
+
+    .poem-block.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .poem-title {
+      font-size: 0.78rem;
+      color: rgba(201, 169, 98, 0.7);
+      margin-bottom: 8px;
+    }
+
+    .poem-text {
+      font-size: 0.95rem;
+      line-height: 1.9;
+      color: rgba(232, 224, 208, 0.75);
+      font-style: italic;
+      white-space: pre-line;
+    }
+
+    .poem-note {
+      margin-top: 10px;
+      font-size: 0.72rem;
+      line-height: 1.6;
+      color: rgba(232, 224, 208, 0.38);
+    }
+
+    .controls {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      padding: 16px 24px 22px;
+      background: linear-gradient(transparent, rgba(10, 15, 25, 0.92));
+      z-index: 10;
+    }
+
+    .timeline-wrap {
+      display: flex; align-items: center; gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .timeline-wrap input[type=range] {
+      flex: 1;
+      height: 4px;
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(201, 169, 98, 0.2);
+      border-radius: 2px;
+      outline: none;
+    }
+
+    .timeline-wrap input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      background: #c9a962;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(201, 169, 98, 0.5);
+    }
+
+    .timeline-labels {
+      display: flex; justify-content: space-between;
+      font-size: 0.7rem;
+      color: rgba(232, 224, 208, 0.35);
+      margin-bottom: 10px;
+      padding: 0 2px;
+    }
+
+    .btn-row {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+    }
+
+    .btn {
+      background: rgba(201, 169, 98, 0.12);
+      border: 1px solid rgba(201, 169, 98, 0.35);
+      color: #c9a962;
+      padding: 8px 16px;
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+    }
+
+    .btn:hover { background: rgba(201, 169, 98, 0.22); border-color: #c9a962; }
+    .btn:active { transform: scale(0.97); }
+
+    .btn-primary {
+      background: rgba(201, 169, 98, 0.25);
+      padding: 8px 28px;
+    }
+
+    .btn-speed { min-width: 52px; }
+
+    .loading {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      background: #0d1117;
+      z-index: 100;
+      transition: opacity 0.6s ease;
+    }
+
+    .loading.hidden { opacity: 0; pointer-events: none; }
+
+    .loading-spinner {
+      width: 40px; height: 40px;
+      border: 2px solid rgba(201, 169, 98, 0.2);
+      border-top-color: #c9a962;
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+
+    .loading p {
+      margin-top: 16px;
+      font-size: 0.9rem;
+      color: rgba(232, 224, 208, 0.5);
+      letter-spacing: 0.15em;
+    }
+
+    .loading.error .loading-spinner { display: none; }
+    .loading.error p { color: rgba(232, 120, 100, 0.85); max-width: 280px; text-align: center; line-height: 1.6; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @keyframes cardFlash {
+      0% { border-left-color: #ffd875; box-shadow: 0 0 28px rgba(255, 216, 117, 0.35); }
+      100% { border-left-color: #c9a962; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45); }
+    }
+
+    @media (max-width: 768px) {
+      .header { padding: 14px 16px; }
+      .event-card {
+        top: auto; bottom: 130px; left: 16px; right: 16px;
+        width: auto;
+        max-height: 42vh;
+        overflow-y: auto;
+      }
+      .controls { padding: 12px 16px 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="loading" id="loading">
+    <div class="loading-spinner"></div>
+    <p>载入山河图...</p>
+  </div>
+
+  <div id="map"></div>
+
+  <header class="header">
+    <div class="title-block">
+      <h1>李白行迹</h1>
+      <div class="subtitle">青莲居士 · 701—762</div>
+    </div>
+    <div class="year-badge" id="yearBadge">701<span>年</span></div>
+  </header>
+
+  <aside class="event-card hidden" id="eventCard">
+    <div class="revisit-tag" id="revisitTag" style="display:none">重访此地</div>
+    <div class="location" id="cardLocation"></div>
+    <div class="modern-name" id="cardModern"></div>
+    <div class="event-text" id="cardEvent"></div>
+    <div class="poem-block" id="poemBlock">
+      <div class="poem-title" id="poemTitle"></div>
+      <div class="poem-text" id="poemText"></div>
+      <div class="poem-note" id="poemNote"></div>
+    </div>
+  </aside>
+
+  <footer class="controls">
+    <div class="timeline-labels">
+      <span>701 江油</span>
+      <span id="stepLabel">1 / 18</span>
+      <span>762 当涂</span>
+    </div>
+    <div class="timeline-wrap">
+      <button class="btn" id="btnPrev" title="上一站">◀</button>
+      <input type="range" id="timeline" min="0" max="17" value="0" step="1" />
+      <button class="btn" id="btnNext" title="下一站">▶</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="btnPlay">播放</button>
+      <button class="btn btn-speed" id="btnSpeed">1x</button>
+    </div>
+  </footer>
+
+  <script>
+    /* ECharts 由下方 bootstrap 动态加载，支持多 CDN 回退 */
+    const LIBAI_WAYPOINTS = [
+      {
+        year: 701, ancient: "绵州昌隆", modern: "四川江油",
+        coord: [104.75, 32.28],
+        event: "生于蜀中，在此成长习剑、访道，博览群书。学界亦有碎叶城（今吉尔吉斯斯坦）为出生地之说。",
+        poem: "犬吠水声中，桃花带雨浓。\n树深时见鹿，溪午不闻钟。\n野竹分青霭，飞泉挂碧峰。\n无人知所去，愁倚两三松。",
+        poemTitle: "《访戴天山道士不遇》",
+        poemNote: "戴天山在绵州，为李白早年蜀中访道之作。"
+      },
+      {
+        year: 724, ancient: "渝州", modern: "重庆",
+        coord: [106.55, 29.56],
+        event: "二十五岁，仗剑去国，辞亲远游，自此开启漫游生涯。",
+        poem: "峨眉山月半轮秋，影入平羌江水流。\n夜发清溪向三峡，思君不见下渝州。",
+        poemTitle: "《峨眉山月歌》",
+        poemNote: "辞亲远游，由蜀入楚的开篇之作。"
+      },
+      {
+        year: 724, ancient: "荆门", modern: "湖北荆门",
+        coord: [112.20, 30.98],
+        event: "沿长江东下，过三峡，渡荆门，视野豁然开朗。",
+        poem: "渡远荆门外，来从楚国游。\n山随平野尽，江入大荒流。",
+        poemTitle: "《渡荆门送别》",
+        poemNote: "出蜀入楚，写尽平野大江的疏朗气象。"
+      },
+      {
+        year: 724, ancient: "江陵", modern: "湖北荆州",
+        coord: [112.24, 30.33],
+        event: "在江陵遇见道教宗师司马承祯，被赞有「仙风道骨」。",
+        poem: "一为迁客去长沙，西望长安不见家。\n黄鹤楼中吹玉笛，江城五月落梅花。",
+        poemTitle: "《与史郎中钦听黄鹤楼上吹笛》",
+        poemNote: "江城即今武汉一带，与江陵同处江汉平原。"
+      },
+      {
+        year: 725, ancient: "扬州", modern: "江苏扬州",
+        coord: [119.42, 32.39],
+        event: "在扬州散尽千金，广交天下士，诗名渐起。",
+        poem: "床前明月光，疑是地上霜。\n举头望明月，低头思故乡。",
+        poemTitle: "《静夜思》",
+        poemNote: "千古思乡名篇，相传与李白客寓扬州时期有关。"
+      },
+      {
+        year: 727, ancient: "安陆", modern: "湖北安陆",
+        coord: [113.69, 31.25],
+        event: "入赘许家，寓居安陆十年，期间多次干谒求仕。",
+        poem: "吾爱孟夫子，风流天下闻。\n红颜弃轩冕，白首卧松云。\n醉月频中圣，迷花不事君。\n高山安可仰，唯此揖清芬。",
+        poemTitle: "《赠孟浩然》",
+        poemNote: "安陆十年间，李白与隐居鹿门的孟浩然结下深厚友谊。"
+      },
+      {
+        year: 735, ancient: "长安", modern: "陕西西安",
+        coord: [108.94, 34.26],
+        event: "初到长安，谒见韩朝宗等权贵，求仕未遇，愤而离京。",
+        poem: "金樽清酒斗十千，玉盘珍羞直万钱。\n停杯投箸不能食，拔剑四顾心茫然。\n欲渡黄河冰塞川，将登太行雪满山。\n闲来垂钓碧溪上，忽复乘舟梦日边。\n行路难，行路难，多歧路，今安在？\n长风破浪会有时，直挂云帆济沧海。",
+        poemTitle: "《行路难·其一》",
+        poemNote: "长安求仕受挫，抒写理想受阻的愤懑与苦闷。",
+        revisit: false
+      },
+      {
+        year: 742, ancient: "长安", modern: "陕西西安",
+        coord: [108.94, 34.26],
+        event: "应诏入长安，供奉翰林，侍奉玄宗，写下大量宫廷诗作。",
+        poem: "云想衣裳花想容，春风拂槛露华浓。\n若非群玉山头见，会向瑶台月下逢。",
+        poemTitle: "《清平调》", revisit: true,
+        poemNote: "供奉翰林，为杨贵妃所作，极写盛世风华。"
+      },
+      {
+        year: 744, ancient: "东鲁", modern: "山东兖州",
+        coord: [116.83, 35.55],
+        event: "受谗言中伤，被赐金放还，离开长安，重返江湖。",
+        poem: "海客谈瀛洲，烟涛微茫信难求。\n脚著谢公屐，身登青云梯。\n半壁见海日，空中闻天鸡。\n……\n安能摧眉折腰事权贵，使我不得开心颜！",
+        poemTitle: "《梦游天姥吟留别》",
+        poemNote: "离京后南下东鲁，末句「安能摧眉折腰」直抒放还后的傲岸与决绝。"
+      },
+      {
+        year: 744, ancient: "洛阳", modern: "河南洛阳",
+        coord: [112.45, 34.62],
+        event: "与杜甫、高适在梁宋相遇，同游齐鲁，诗酒唱和。",
+        poem: "谁家玉笛暗飞声，散入春风满洛城。\n此夜曲中闻折柳，何人不起故园情。",
+        poemTitle: "《春夜洛城闻笛》",
+        poemNote: "洛阳春夜闻笛，写尽游子闻折柳而起的故园之思。"
+      },
+      {
+        year: 746, ancient: "金陵", modern: "江苏南京",
+        coord: [118.78, 32.06],
+        event: "游历江南，登临凤凰台，远眺长江，感怀古今。",
+        poem: "凤凰台上凤凰游，凤去台空江自流。\n吴宫花草埋幽径，晋代衣冠成古丘。",
+        poemTitle: "《登金陵凤凰台》",
+        poemNote: "登临凤凰台，发千古兴亡之叹。"
+      },
+      {
+        year: 753, ancient: "庐山", modern: "江西九江",
+        coord: [115.98, 29.55],
+        event: "游历庐山，观瀑布飞流，诗兴大发。",
+        poem: "日照香炉生紫烟，遥看瀑布挂前川。\n飞流直下三千尺，疑是银河落九天。",
+        poemTitle: "《望庐山瀑布》", revisit: false,
+        poemNote: "庐山游览名篇，以夸张想象写瀑布之奇。"
+      },
+      {
+        year: 756, ancient: "庐山", modern: "江西九江",
+        coord: [115.98, 29.55],
+        event: "安史之乱爆发，携家南下避乱，隐居庐山屏风叠。",
+        poem: "我本楚狂人，凤歌笑孔丘。\n手持绿玉杖，朝别黄鹤楼。\n五岳寻仙不辞远，一生好入名山游。\n登高壮观天地间，大江茫茫去不还。",
+        poemTitle: "《庐山谣寄卢侍御虚舟》",
+        poemNote: "避乱隐居庐山，以楚狂自许，写尽登临大江的壮阔与超脱。",
+        revisit: true
+      },
+      {
+        year: 757, ancient: "浔阳", modern: "江西九江",
+        coord: [115.99, 29.72],
+        event: "永王李璘兵败，李白以「附逆」罪被捕，囚于浔阳狱中。",
+        poem: "杨花落尽子规啼，闻道龙标过五溪。\n我寄愁心与明月，随君直到夜郎西。",
+        poemTitle: "《闻王昌龄左迁龙标遥有此寄》",
+        poemNote: "系狱浔阳，以寄友之诗写尽胸中块垒与对夜郎的遥想。"
+      },
+      {
+        year: 758, ancient: "白帝城", modern: "重庆奉节",
+        coord: [109.54, 31.05],
+        event: "被判流放夜郎，沿江西行，心情沉郁。",
+        poem: "巫山望不极，巴路行欲尽。\n水尽夜郎西，离人益愁闷。\n月峡啸猿风，舟行出沙岸。\n上水若登天，下水如箭穿。",
+        poemTitle: "《上三峡》",
+        poemNote: "流放夜郎途中，写三峡险峻与离人愁绪。",
+        revisit: false
+      },
+      {
+        year: 759, ancient: "白帝城", modern: "重庆奉节",
+        coord: [109.54, 31.05],
+        event: "行至白帝城，遇赦获释，喜不自禁，顺流东归。",
+        poem: "朝辞白帝彩云间，千里江陵一日还。\n两岸猿声啼不住，轻舟已过万重山。",
+        poemTitle: "《早发白帝城》", revisit: true,
+        poemNote: "遇赦东归，以轻快笔调写尽如释重负之喜。"
+      },
+      {
+        year: 761, ancient: "宣城", modern: "安徽宣城",
+        coord: [118.76, 30.95],
+        event: "晚年漂泊，投靠族叔当涂令李阳冰，将诗文交付其编集。",
+        poem: "弃我去者，昨日之日不可留；\n乱我心者，今日之日多烦忧。\n长风万里送秋雁，对此可以酣高楼。\n……\n抽刀断水水更流，举杯销愁愁更愁。\n人生在世不称意，明朝散发弄扁舟。",
+        poemTitle: "《宣州谢朓楼饯别校书叔云》",
+        poemNote: "宣城为李白晚年重要寓所，此诗为千古抒怀绝唱。"
+      },
+      {
+        year: 762, ancient: "当涂", modern: "安徽马鞍山",
+        coord: [118.48, 31.55],
+        event: "宝应元年，病逝于当涂，葬于青山，与南朝诗人谢朓为邻。",
+        poem: "牛渚西江夜，青天无片云。\n登舟望秋月，空忆谢将军。\n余亦能高咏，斯人不可闻。\n明朝挂帆席，枫叶落纷纷。",
+        poemTitle: "《夜泊牛渚怀古》",
+        poemNote: "牛渚在当涂附近，怀古凭吊，暗含身世飘零之叹。"
+      }
+    ];
+
+    const GEOJSON_URLS = [
+      "https://geo.datav.aliyun.com/areas_v3/bound/100000.json",
+      "https://geo.datav.aliyun.com/areas_v3/bound/100000_full.json"
+    ];
+
+    const ECHARTS_CDNS = [
+      "https://registry.npmmirror.com/echarts/5.5.1/files/dist/echarts.min.js",
+      "https://cdn.bootcdn.net/ajax/libs/echarts/5.5.0/echarts.min.js",
+      "https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js",
+      "https://unpkg.com/echarts@5.5.1/dist/echarts.min.js"
+    ];
+
+    function loadScript(src, timeoutMs) {
+      return new Promise((resolve, reject) => {
+        if (document.querySelector(`script[src="${src}"]`)) {
+          resolve();
+          return;
+        }
+        const s = document.createElement("script");
+        s.src = src;
+        const timer = setTimeout(() => {
+          s.remove();
+          reject(new Error("script timeout"));
+        }, timeoutMs);
+        s.onload = () => { clearTimeout(timer); resolve(); };
+        s.onerror = () => { clearTimeout(timer); s.remove(); reject(new Error("script error")); };
+        document.head.appendChild(s);
+      });
+    }
+
+    async function loadEcharts() {
+      if (window.echarts) return window.echarts;
+      for (const url of ECHARTS_CDNS) {
+        try {
+          await loadScript(url, 12000);
+          if (window.echarts) return window.echarts;
+        } catch { /* try next CDN */ }
+      }
+      throw new Error("ECharts 加载失败");
+    }
+
+    async function fetchWithTimeout(url, timeoutMs) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { signal: ctrl.signal });
+        if (!res.ok) throw new Error("bad status");
+        return await res.json();
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function loadGeoJson() {
+      for (const url of GEOJSON_URLS) {
+        try {
+          return await fetchWithTimeout(url, 8000);
+        } catch { /* try next source */ }
+      }
+      return FALLBACK_GEO;
+    }
+
+    function setLoadingText(text) {
+      const p = ui.loading.querySelector("p");
+      if (p) p.textContent = text;
+    }
+
+    function showLoadingError(msg) {
+      ui.loading.classList.add("error");
+      setLoadingText(msg);
+    }
+
+    // Simplified China outline fallback (rough bounding polygon)
+    const FALLBACK_GEO = {
+      type: "FeatureCollection",
+      features: [{
+        type: "Feature",
+        properties: { name: "中国" },
+        geometry: {
+          type: "Polygon",
+          coordinates: [[
+            [73.5, 39.5], [80, 35], [88, 28], [97, 28], [105, 22],
+            [110, 18], [117, 20], [121, 25], [122, 30], [121, 40],
+            [125, 45], [130, 48], [135, 48], [134, 42], [128, 42],
+            [120, 40], [115, 42], [110, 45], [105, 45], [95, 42],
+            [87, 45], [80, 45], [73.5, 39.5]
+          ]]
+        }
+      }]
+    };
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function lerpCoord(c1, c2, t) {
+      return [lerp(c1[0], c2[0], t), lerp(c1[1], c2[1], t)];
+    }
+
+    function sameCoord(a, b) {
+      return Math.abs(a[0] - b[0]) < 0.01 && Math.abs(a[1] - b[1]) < 0.01;
+    }
+
+    const GOLD = "#e8c878";
+    const GOLD_BRIGHT = "#ffd875";
+    const GOLD_DIM = "rgba(201,169,98,0.7)";
+
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    function segmentDistance(c1, c2) {
+      const dx = c1[0] - c2[0], dy = c1[1] - c2[1];
+      return Math.sqrt(dx * dx + dy * dy);
+    }
+
+    function segmentTravelDuration(c1, c2) {
+      const dist = segmentDistance(c1, c2);
+      return Math.max(1800, Math.min(5000, dist * 90));
+    }
+
+    class TimelinePlayer {
+      constructor(waypoints, onUpdate, onNodeReach) {
+        this.waypoints = waypoints;
+        this.onUpdate = onUpdate;
+        this.onNodeReach = onNodeReach;
+        this.nodeIndex = 0;
+        this.segmentProgress = 0;
+        this.phase = "idle"; // idle | travel | pause
+        this.playing = false;
+        this.speed = 1;
+        this.lastTime = 0;
+        this.travelDuration = 2200;
+        this.pauseDuration = 3000;
+        this.rafId = null;
+        this.currentTravelDuration = 2200;
+      }
+
+      pauseDurationForNode(i) {
+        const wp = this.waypoints[i];
+        return wp.poem ? 4800 : 2800;
+      }
+
+      play() {
+        if (this.playing) return;
+        this.playing = true;
+        if (this.phase === "idle") {
+          this.phase = "pause";
+          this.segmentProgress = 0;
+          this.onNodeReach(this.nodeIndex);
+        }
+        this.lastTime = performance.now();
+        this.tick(this.lastTime);
+      }
+
+      pause() {
+        this.playing = false;
+        if (this.rafId) cancelAnimationFrame(this.rafId);
+      }
+
+      toggle() { this.playing ? this.pause() : this.play(); }
+
+      setSpeed(s) {
+        this.speed = s;
+      }
+
+      seek(nodeIndex) {
+        this.nodeIndex = Math.max(0, Math.min(nodeIndex, this.waypoints.length - 1));
+        this.segmentProgress = 0;
+        this.phase = "pause";
+        this.pauseElapsed = 0;
+        this.onNodeReach(this.nodeIndex);
+        this.emitUpdate();
+      }
+
+      prev() {
+        this.pause();
+        this.seek(this.nodeIndex - 1);
+      }
+
+      next() {
+        this.pause();
+        if (this.nodeIndex < this.waypoints.length - 1) {
+          this.seek(this.nodeIndex + 1);
+        }
+      }
+
+      tick(now) {
+        if (!this.playing) return;
+        const dt = (now - this.lastTime) * this.speed;
+        this.lastTime = now;
+
+        if (this.phase === "travel") {
+          const from = this.waypoints[this.nodeIndex].coord;
+          const to = this.waypoints[this.nodeIndex + 1].coord;
+          if (sameCoord(from, to)) {
+            this.nodeIndex++;
+            this.phase = "pause";
+            this.segmentProgress = 0;
+            this.pauseElapsed = 0;
+            this.onNodeReach(this.nodeIndex);
+          } else {
+            this.segmentProgress += dt / this.currentTravelDuration;
+            if (this.segmentProgress >= 1) {
+              this.segmentProgress = 1;
+              this.nodeIndex++;
+              this.phase = "pause";
+              this.segmentProgress = 0;
+              this.pauseElapsed = 0;
+              this.onNodeReach(this.nodeIndex);
+            }
+          }
+        } else if (this.phase === "pause") {
+          this.pauseElapsed = (this.pauseElapsed || 0) + dt;
+            if (this.pauseElapsed >= this.pauseDurationForNode(this.nodeIndex)) {
+            if (this.nodeIndex < this.waypoints.length - 1) {
+              this.phase = "travel";
+              this.segmentProgress = 0;
+              const from = this.waypoints[this.nodeIndex].coord;
+              const to = this.waypoints[this.nodeIndex + 1].coord;
+              this.currentTravelDuration = segmentTravelDuration(from, to);
+            } else {
+              this.playing = false;
+            }
+          }
+        }
+
+        this.emitUpdate();
+        this.rafId = requestAnimationFrame(t => this.tick(t));
+      }
+
+      emitUpdate() {
+        this.onUpdate({
+          nodeIndex: this.nodeIndex,
+          segmentProgress: this.segmentProgress,
+          phase: this.phase,
+          playing: this.playing
+        });
+      }
+
+      getTravelerCoord() {
+        const i = this.nodeIndex;
+        if (this.phase === "pause" || this.phase === "idle") {
+          return this.waypoints[i].coord;
+        }
+        const from = this.waypoints[i].coord;
+        const to = this.waypoints[i + 1].coord;
+        if (sameCoord(from, to)) return from;
+        return lerpCoord(from, to, easeInOutCubic(this.segmentProgress));
+      }
+
+      getCompletedLines() {
+        const lines = [];
+        for (let i = 0; i < this.nodeIndex; i++) {
+          const a = this.waypoints[i].coord;
+          const b = this.waypoints[i + 1].coord;
+          if (!sameCoord(a, b)) {
+            lines.push({ coords: [a, b] });
+          }
+        }
+        if (this.phase === "travel") {
+          const a = this.waypoints[this.nodeIndex].coord;
+          const b = this.waypoints[this.nodeIndex + 1].coord;
+          if (!sameCoord(a, b)) {
+            const mid = lerpCoord(a, b, easeInOutCubic(this.segmentProgress));
+            lines.push({ coords: [a, mid] });
+          }
+        }
+        return lines;
+      }
+    }
+
+    const chartEl = document.getElementById("map");
+    let chart = null;
+
+    const ui = {
+      loading: document.getElementById("loading"),
+      yearBadge: document.getElementById("yearBadge"),
+      eventCard: document.getElementById("eventCard"),
+      revisitTag: document.getElementById("revisitTag"),
+      cardLocation: document.getElementById("cardLocation"),
+      cardModern: document.getElementById("cardModern"),
+      cardEvent: document.getElementById("cardEvent"),
+      poemBlock: document.getElementById("poemBlock"),
+      poemTitle: document.getElementById("poemTitle"),
+      poemText: document.getElementById("poemText"),
+      poemNote: document.getElementById("poemNote"),
+      timeline: document.getElementById("timeline"),
+      stepLabel: document.getElementById("stepLabel"),
+      btnPlay: document.getElementById("btnPlay"),
+      btnPrev: document.getElementById("btnPrev"),
+      btnNext: document.getElementById("btnNext"),
+      btnSpeed: document.getElementById("btnSpeed")
+    };
+
+    ui.timeline.max = LIBAI_WAYPOINTS.length - 1;
+
+    let mapReady = false;
+    let player = null;
+
+    function buildOption(state) {
+      const { nodeIndex, segmentProgress, phase } = state;
+      const isTraveling = phase === "travel";
+      const traveler = player
+        ? player.getTravelerCoord()
+        : LIBAI_WAYPOINTS[nodeIndex].coord;
+      const completedLines = player ? player.getCompletedLines() : [];
+
+      const visitedScatter = [];
+      const unvisitedScatter = [];
+
+      LIBAI_WAYPOINTS.forEach((wp, i) => {
+        const isCurrentStop = !isTraveling && i === nodeIndex;
+        if (isCurrentStop) return;
+
+        const visited = isTraveling ? i <= nodeIndex : i < nodeIndex;
+        const point = {
+          name: wp.ancient,
+          value: wp.coord
+        };
+
+        if (visited) {
+          visitedScatter.push({
+            ...point,
+            symbolSize: 9,
+            itemStyle: {
+              color: GOLD,
+              borderColor: "rgba(255,255,255,0.35)",
+              borderWidth: 1,
+              shadowBlur: 6,
+              shadowColor: "rgba(232,200,120,0.45)"
+            }
+          });
+        } else {
+          unvisitedScatter.push({
+            ...point,
+            symbolSize: 5,
+            itemStyle: { color: "rgba(70,85,110,0.45)" },
+            label: { show: false }
+          });
+        }
+      });
+
+      const futureLines = [];
+      const futureStart = isTraveling ? nodeIndex + 1 : nodeIndex;
+      for (let i = futureStart; i < LIBAI_WAYPOINTS.length - 1; i++) {
+        const a = LIBAI_WAYPOINTS[i].coord;
+        const b = LIBAI_WAYPOINTS[i + 1].coord;
+        if (!sameCoord(a, b)) {
+          futureLines.push({ coords: [a, b] });
+        }
+      }
+
+      const goldenRoute = completedLines.map(item => ({
+        coords: item.coords,
+        lineStyle: {
+          color: GOLD,
+          width: 3.5,
+          opacity: 1,
+          curveness: 0.12,
+          shadowColor: "rgba(232,200,120,0.45)",
+          shadowBlur: 10
+        }
+      }));
+
+      return {
+        backgroundColor: "transparent",
+        geo: {
+          map: "china",
+          roam: true,
+          zoom: 1.52,
+          center: [105, 34.8],
+          aspectScale: 0.82,
+          layoutCenter: ["50%", "46%"],
+          layoutSize: "102%",
+          label: { show: false },
+          itemStyle: {
+            areaColor: "rgba(30,40,55,0.85)",
+            borderColor: "#3d4f5f",
+            borderWidth: 0.8,
+            shadowColor: "rgba(0,0,0,0.4)",
+            shadowBlur: 20
+          },
+          emphasis: {
+            itemStyle: { areaColor: "rgba(40,52,70,0.9)" },
+            label: { show: false }
+          }
+        },
+        series: [
+          {
+            name: "futureRoute",
+            type: "lines",
+            coordinateSystem: "geo",
+            zlevel: 1,
+            silent: true,
+            data: futureLines,
+            lineStyle: {
+              color: "rgba(100,120,150,0.18)",
+              width: 1,
+              type: "dashed",
+              curveness: 0.12,
+              opacity: 0.6
+            }
+          },
+          {
+            name: "goldenRoute",
+            type: "lines",
+            coordinateSystem: "geo",
+            zlevel: 2,
+            silent: true,
+            data: goldenRoute,
+            lineStyle: { color: GOLD, width: 3.5, curveness: 0.12 }
+          },
+          {
+            name: "visited",
+            type: "scatter",
+            coordinateSystem: "geo",
+            zlevel: 3,
+            data: visitedScatter,
+            symbol: "circle",
+            label: {
+              show: true,
+              formatter: p => p.name,
+              position: "right",
+              color: "rgba(201,169,98,0.65)",
+              fontSize: 10,
+              distance: 5
+            }
+          },
+          {
+            name: "unvisited",
+            type: "scatter",
+            coordinateSystem: "geo",
+            zlevel: 3,
+            data: unvisitedScatter,
+            symbol: "circle",
+            label: { show: false }
+          },
+          {
+            name: "traveler",
+            type: "effectScatter",
+            coordinateSystem: "geo",
+            zlevel: 5,
+            data: [{ value: traveler }],
+            symbol: "circle",
+            symbolSize: isTraveling ? 22 : 18,
+            rippleEffect: {
+              brushType: "stroke",
+              scale: isTraveling ? 6 : 4.5,
+              period: isTraveling ? 2 : 2.8,
+              number: 3
+            },
+            itemStyle: {
+              color: GOLD_BRIGHT,
+              shadowBlur: 18,
+              shadowColor: "rgba(255,216,117,0.75)"
+            }
+          }
+        ]
+      };
+    }
+
+    function flashCard() {
+      ui.eventCard.classList.remove("flash");
+      void ui.eventCard.offsetWidth;
+      ui.eventCard.classList.add("flash");
+    }
+
+    function updateTravelCard(fromIndex) {
+      const next = LIBAI_WAYPOINTS[fromIndex + 1];
+      const from = LIBAI_WAYPOINTS[fromIndex];
+      ui.eventCard.classList.add("traveling");
+      ui.eventCard.classList.remove("hidden");
+      ui.yearBadge.innerHTML = `${from.year}<span>年 · 行旅中</span>`;
+      ui.cardLocation.textContent = `前往 ${next.ancient}`;
+      ui.cardModern.textContent = `今 ${next.modern}`;
+      ui.cardEvent.textContent = "驿路风尘，仗剑东游，山水入怀……";
+      ui.revisitTag.style.display = "none";
+      ui.poemBlock.classList.remove("visible");
+      ui.poemTitle.textContent = "";
+      ui.poemText.textContent = "";
+      ui.poemNote.textContent = "";
+    }
+
+    function updateCard(index) {
+      const wp = LIBAI_WAYPOINTS[index];
+      ui.eventCard.classList.remove("traveling");
+      ui.yearBadge.innerHTML = `${wp.year}<span>年</span>`;
+      ui.cardLocation.textContent = wp.ancient;
+      ui.cardModern.textContent = `今 ${wp.modern}`;
+      ui.cardEvent.textContent = wp.event;
+      ui.revisitTag.style.display = wp.revisit ? "inline-block" : "none";
+      ui.stepLabel.textContent = `${index + 1} / ${LIBAI_WAYPOINTS.length}`;
+      ui.timeline.value = index;
+
+      ui.eventCard.classList.remove("hidden");
+      ui.poemBlock.classList.remove("visible");
+      flashCard();
+
+      if (wp.poem) {
+        ui.poemTitle.textContent = wp.poemTitle || "";
+        ui.poemText.textContent = wp.poem;
+        ui.poemNote.textContent = wp.poemNote || "";
+        setTimeout(() => ui.poemBlock.classList.add("visible"), 450);
+      } else {
+        ui.poemTitle.textContent = "";
+        ui.poemText.textContent = "";
+        ui.poemNote.textContent = "";
+      }
+    }
+
+    function onChartUpdate(state) {
+      if (!mapReady || !chart) return;
+      chart.setOption(buildOption(state), { notMerge: true, lazyUpdate: true });
+      ui.timeline.value = state.nodeIndex;
+      ui.stepLabel.textContent = `${state.nodeIndex + 1} / ${LIBAI_WAYPOINTS.length}`;
+      ui.btnPlay.textContent = state.playing ? "暂停" : "播放";
+      if (state.phase === "travel") {
+        updateTravelCard(state.nodeIndex);
+      }
+    }
+
+    async function initMap() {
+      try {
+        setLoadingText("载入图表引擎...");
+        await loadEcharts();
+
+        setLoadingText("载入山河图...");
+        const geoJson = await loadGeoJson();
+        echarts.registerMap("china", geoJson);
+
+        chart = echarts.init(chartEl, null, { renderer: "canvas" });
+        mapReady = true;
+
+        player = new TimelinePlayer(
+          LIBAI_WAYPOINTS,
+          onChartUpdate,
+          updateCard
+        );
+
+        chart.setOption(buildOption({ nodeIndex: 0, segmentProgress: 0, phase: "idle" }));
+        updateCard(0);
+        ui.loading.classList.add("hidden");
+      } catch (err) {
+        console.error(err);
+        showLoadingError("加载失败，请用本地服务器打开并检查网络。\n例：npx serve td");
+      }
+    }
+
+    ui.btnPlay.addEventListener("click", () => player && player.toggle());
+    ui.btnPrev.addEventListener("click", () => player && player.prev());
+    ui.btnNext.addEventListener("click", () => player && player.next());
+
+    ui.timeline.addEventListener("input", e => {
+      if (!player) return;
+      player.pause();
+      player.seek(parseInt(e.target.value, 10));
+    });
+
+    let speedIdx = 0;
+    const speeds = [1, 2];
+    ui.btnSpeed.addEventListener("click", () => {
+      if (!player) return;
+      speedIdx = (speedIdx + 1) % speeds.length;
+      player.setSpeed(speeds[speedIdx]);
+      ui.btnSpeed.textContent = speeds[speedIdx] + "x";
+    });
+
+    window.addEventListener("resize", () => chart && chart.resize());
+
+    initMap();
+  </script>
+</body>
+</html>
