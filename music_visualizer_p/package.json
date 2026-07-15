@@ -1,0 +1,21 @@
+{
+  "name": "yyksh-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build && node scripts/build-standalone.mjs",
+    "build:standalone": "node scripts/build-standalone.mjs",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.185.1",
+    "esbuild": "^0.21.5",
+    "typescript": "~5.7.2",
+    "vite": "^5.4.11"
+  }
+}
