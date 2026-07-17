@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#07080b" />
+    <title>Image / Particles — 粒子片头生成器</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="control-panel">
+        <header class="brand-block">
+          <div class="brand-mark" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </div>
+          <div>
+            <p class="eyebrow">REALTIME IMAGE SYSTEM</p>
+            <h1>IMAGE <i>/</i> PARTICLES</h1>
+          </div>
+        </header>
+
+        <section class="upload-card" id="uploadCard" tabindex="0" role="button" aria-label="上传图片">
+          <img id="sourcePreview" alt="当前输入图片" />
+          <div class="upload-copy">
+            <span class="upload-icon">＋</span>
+            <div>
+              <strong>替换输入图片</strong>
+              <small>点击或拖入 JPG / PNG / WebP</small>
+            </div>
+          </div>
+          <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+        </section>
+
+        <section class="panel-section">
+          <div class="section-title">
+            <span>效果预设</span><em>01</em>
+          </div>
+          <div class="preset-grid" id="presetGrid">
+            <button class="preset active" data-preset="title">片头聚合</button>
+            <button class="preset" data-preset="cloud">细节还原</button>
+            <button class="preset" data-preset="dissolve">雾化溶解</button>
+          </div>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-title">
+            <span>粒子源</span><em>02</em>
+          </div>
+          <label class="control-row">
+            <span><b>粒子密度</b><output data-output="density">96K</output></span>
+            <input data-control="density" type="range" min="24" max="180" step="1" value="96" />
+          </label>
+          <label class="control-row">
+            <span><b>背景剔除</b><output data-output="threshold">18%</output></span>
+            <input data-control="threshold" type="range" min="0" max="60" step="1" value="18" />
+          </label>
+          <label class="control-row">
+            <span><b>颗粒尺寸</b><output data-output="pointSize">0.65</output></span>
+            <input data-control="pointSize" type="range" min="0.25" max="1.8" step="0.05" value="0.65" />
+          </label>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-title">
+            <span>运动场</span><em>03</em>
+          </div>
+          <label class="control-row">
+            <span><b>湍流强度</b><output data-output="turbulence">20%</output></span>
+            <input data-control="turbulence" type="range" min="0" max="100" step="1" value="20" />
+          </label>
+          <label class="control-row">
+            <span><b>轮廓吸附</b><output data-output="attraction">99%</output></span>
+            <input data-control="attraction" type="range" min="0" max="100" step="1" value="99" />
+          </label>
+          <label class="control-row">
+            <span><b>细节锁定</b><output data-output="detailLock">92%</output></span>
+            <input data-control="detailLock" type="range" min="0" max="100" step="1" value="92" />
+          </label>
+          <label class="control-row">
+            <span><b>运动速度</b><output data-output="speed">0.85×</output></span>
+            <input data-control="speed" type="range" min="0.25" max="2" step="0.05" value="0.85" />
+          </label>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-title">
+            <span>光学合成</span><em>04</em>
+          </div>
+          <label class="control-row">
+            <span><b>拖尾反馈</b><output data-output="trail">36%</output></span>
+            <input data-control="trail" type="range" min="0" max="97" step="1" value="36" />
+          </label>
+          <label class="control-row">
+            <span><b>核心辉光</b><output data-output="bloom">8%</output></span>
+            <input data-control="bloom" type="range" min="0" max="100" step="1" value="8" />
+          </label>
+          <label class="control-row">
+            <span><b>暖色调色</b><output data-output="warmth">0%</output></span>
+            <input data-control="warmth" type="range" min="0" max="100" step="1" value="0" />
+          </label>
+        </section>
+
+        <footer class="panel-footer">
+          <span>WEBGL2 / GPU</span>
+          <span id="particleCount">— PARTICLES</span>
+        </footer>
+      </aside>
+
+      <main class="stage-area">
+        <nav class="stage-toolbar">
+          <div class="live-status"><i></i><span id="statusText">INITIALIZING FIELD</span></div>
+          <div class="toolbar-actions">
+            <button id="referenceButton" class="ghost-button" aria-pressed="false">参考构图</button>
+            <button id="restartButton" class="icon-button" title="重播" aria-label="重播">↺</button>
+            <button id="playButton" class="icon-button" title="暂停" aria-label="暂停">Ⅱ</button>
+            <button id="captureButton" class="export-button">导出画面 <span>↗</span></button>
+          </div>
+        </nav>
+
+        <div class="canvas-wrap" id="canvasWrap">
+          <canvas id="particleCanvas"></canvas>
+          <div class="frame-corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <div class="stage-caption">
+            <span>PARTICLE SOURCE / UV COLOR FIELD</span>
+            <span id="resolutionLabel">—</span>
+          </div>
+          <div class="drop-overlay" id="dropOverlay">
+            <strong>释放图片以生成粒子场</strong>
+            <span>DROP TO REBUILD THE FIELD</span>
+          </div>
+          <aside class="reference-panel" id="referencePanel" aria-hidden="true">
+            <header><span>REFERENCE / TARGET</span><button id="closeReference" aria-label="关闭">×</button></header>
+            <img src="./assets/reference-target.jpg" alt="目标粒子效果参考" />
+            <p>黑底 · 暖色核心 · 稀疏边缘逸散 · 受控拖尾</p>
+          </aside>
+        </div>
+
+        <footer class="timeline-bar">
+          <button id="timelinePlay" aria-label="播放或暂停">▶</button>
+          <div class="timeline-track"><span id="timelineProgress"></span></div>
+          <div class="timeline-time"><b id="currentTime">00:00.0</b><span>/ 00:09.0 LOOP</span></div>
+        </footer>
+      </main>
+    </div>
+
+    <div class="toast" id="toast" role="status"></div>
+    <script defer src="./src/standalone.js"></script>
+  </body>
+</html>
