@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="海浪是大海的心跳——由音乐低频和鼓点驱动的网页粒子海面。"
+    />
+    <title>海浪是大海的心跳 · 音乐可视化</title>
+    <link rel="stylesheet" href="./styles.css?v=20260728-7" />
+  </head>
+  <body>
+    <main class="experience" id="experience">
+      <canvas id="oceanCanvas" aria-label="音乐驱动的粒子海浪动画"></canvas>
+
+      <div class="atmosphere" aria-hidden="true">
+        <div class="horizon-glow"></div>
+        <div class="vignette"></div>
+        <div class="grain"></div>
+      </div>
+
+
+      <section class="hero" aria-labelledby="heroTitle">
+        <p class="eyebrow">THE SEA REMEMBERS EVERY BEAT</p>
+        <h1 id="heroTitle">
+          海浪是
+          <span>大海的心跳</span>
+        </h1>
+        <p class="hero-copy">
+          低频让海面呼吸，鼓点让浪花在岸边绽放。
+        </p>
+      </section>
+
+      <aside class="audio-readout" aria-label="音乐数据">
+        <div class="readout-item">
+          <span>BASS</span>
+          <strong id="bassValue">32</strong>
+          <div class="meter"><i id="bassMeter"></i></div>
+        </div>
+        <div class="readout-item">
+          <span>ENERGY</span>
+          <strong id="energyValue">18</strong>
+          <div class="meter"><i id="energyMeter"></i></div>
+        </div>
+        <div class="readout-item heartbeat-readout">
+          <span>HEART</span>
+          <strong id="heartValue">—</strong>
+          <div class="heart-glyph" id="heartGlyph" aria-hidden="true">
+            <b></b><b></b><b></b><b></b><b></b><b></b><b></b>
+          </div>
+        </div>
+      </aside>
+
+      <div class="hint" id="canvasHint">
+        <span class="hint-ring" aria-hidden="true"></span>
+        点击海面，制造一次心跳
+      </div>
+
+      <section class="control-deck" aria-label="音乐与画面控制">
+        <div class="track-block">
+          <button
+            class="icon-button play-button"
+            id="playButton"
+            type="button"
+            aria-label="播放或暂停"
+            title="播放或暂停"
+          >
+            <span class="play-icon"></span>
+          </button>
+
+          <div class="track-meta">
+            <span class="track-label">NOW VISUALIZING</span>
+            <strong id="trackName">深海呼吸 · 自动演示</strong>
+            <div class="progress-track" aria-hidden="true">
+              <i id="trackProgress"></i>
+            </div>
+          </div>
+        </div>
+
+        <div class="deck-actions">
+          <label class="action-button primary-action" for="audioFile">
+            <span class="action-icon">＋</span>
+            <span>
+              <small>LOAD AUDIO</small>
+              选择音乐
+            </span>
+          </label>
+          <input id="audioFile" type="file" accept="audio/*" hidden />
+
+          <button class="action-button" id="micButton" type="button">
+            <span class="mic-icon" aria-hidden="true"></span>
+            <span>
+              <small>LIVE INPUT</small>
+              麦克风
+            </span>
+          </button>
+
+          <button class="action-button compact-action" id="pulseButton" type="button">
+            <span class="pulse-icon" aria-hidden="true"></span>
+            <span>
+              <small>TRIGGER</small>
+              心跳
+            </span>
+          </button>
+        </div>
+
+        <div class="sliders">
+          <label>
+            <span>潮汐强度 <output id="intensityOutput">72%</output></span>
+            <input
+              id="intensityRange"
+              type="range"
+              min="25"
+              max="100"
+              value="72"
+              aria-label="潮汐强度"
+            />
+          </label>
+          <label>
+            <span>节拍灵敏 <output id="sensitivityOutput">64%</output></span>
+            <input
+              id="sensitivityRange"
+              type="range"
+              min="20"
+              max="100"
+              value="64"
+              aria-label="节拍灵敏度"
+            />
+          </label>
+        </div>
+      </section>
+
+      <footer class="footer-note">
+        <span>01 / TIDAL PARTICLES</span>
+        <span>SPACE 暂停 · H 心跳</span>
+      </footer>
+
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <audio id="audioElement" preload="metadata"></audio>
+    </main>
+
+    <script src="./app.js?v=20260728-7"></script>
+  </body>
+</html>

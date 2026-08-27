@@ -1,0 +1,34 @@
+{
+  "name": "dark-signal-video-renderer",
+  "version": "1.5.0",
+  "private": true,
+  "type": "module",
+  "description": "8-second DARK//SIGNAL beat-synced dance video VFX renderer",
+  "scripts": {
+    "web": "node src/web-server.js",
+    "web:dev": "node --watch src/web-server.js",
+    "render": "node src/cli.js",
+    "ab": "node scripts/ab-render.js",
+    "test:unit": "node test/run-tests.js",
+    "test:compat": "node --test test/analysis.test.js",
+    "test:smoke": "node scripts/smoke-test.js",
+    "test:web": "node test/web-params.test.js",
+    "test:vfx": "node test/run-vfx-tests.js"
+  },
+  "dependencies": {
+    "@tensorflow-models/pose-detection": "^2.1.3",
+    "@tensorflow/tfjs-converter": "^4.22.0",
+    "@tensorflow/tfjs-core": "^4.22.0",
+    "@tensorflow/tfjs-node": "^4.22.0",
+    "express": "^5.2.1",
+    "ffmpeg-static": "^5.2.0",
+    "multer": "^2.2.0"
+  },
+  "overrides": {
+    "adm-zip": "0.6.0",
+    "tar": "7.5.22"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

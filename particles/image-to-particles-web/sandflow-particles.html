@@ -1,0 +1,1290 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#090a0d" />
+    <title>Grainflow — 图片流沙粒子实验室</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #08090c;
+        --panel: #101114;
+        --panel-2: #15161a;
+        --line: rgba(255, 255, 255, 0.09);
+        --line-strong: rgba(255, 255, 255, 0.16);
+        --text: #f4f0e8;
+        --muted: #7c7c7b;
+        --dim: #505155;
+        --sand: #e8a95b;
+        --sand-bright: #ffd79b;
+        --sand-soft: rgba(232, 169, 91, 0.15);
+        --green: #8fcda7;
+        font-family: Inter, "Segoe UI", "Microsoft YaHei", sans-serif;
+        font-synthesis: none;
+      }
+
+      * { box-sizing: border-box; }
+      html, body { min-width: 320px; min-height: 100%; margin: 0; background: var(--bg); }
+      body { overflow: hidden; color: var(--text); }
+      button, input, select { font: inherit; }
+      button { color: inherit; }
+
+      .app {
+        display: grid;
+        grid-template-columns: 344px minmax(0, 1fr);
+        height: 100vh;
+        min-height: 650px;
+        background: var(--bg);
+      }
+
+      .panel {
+        position: relative;
+        z-index: 3;
+        display: flex;
+        min-width: 0;
+        flex-direction: column;
+        overflow: auto;
+        border-right: 1px solid var(--line);
+        background:
+          linear-gradient(150deg, rgba(232, 169, 91, 0.045), transparent 25%),
+          linear-gradient(180deg, #121317 0%, #0d0e11 100%);
+        scrollbar-color: #34353a transparent;
+        scrollbar-width: thin;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        min-height: 92px;
+        padding: 20px 22px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .brand-mark {
+        position: relative;
+        width: 39px;
+        height: 39px;
+        flex: 0 0 auto;
+        overflow: hidden;
+        border: 1px solid var(--line-strong);
+        border-radius: 50%;
+      }
+
+      .brand-mark::before,
+      .brand-mark::after {
+        position: absolute;
+        left: 7px;
+        right: 7px;
+        height: 15px;
+        content: "";
+        border: 1px solid var(--sand);
+      }
+
+      .brand-mark::before { top: 5px; border-radius: 50% 50% 45% 45%; transform: perspective(22px) rotateX(-10deg); }
+      .brand-mark::after { bottom: 5px; border-radius: 45% 45% 50% 50%; transform: perspective(22px) rotateX(10deg); }
+      .brand-mark i { position: absolute; top: 16px; left: 18px; width: 2px; height: 8px; background: var(--sand-bright); box-shadow: 0 0 8px var(--sand); }
+
+      .eyebrow {
+        margin: 0 0 4px;
+        color: var(--sand);
+        font-family: Consolas, monospace;
+        font-size: 8px;
+        letter-spacing: 0.2em;
+      }
+
+      h1 { margin: 0; font-size: 18px; font-weight: 520; letter-spacing: 0.035em; }
+      h1 span { color: #888986; font-weight: 350; }
+
+      .upload {
+        position: relative;
+        display: grid;
+        grid-template-columns: 92px 1fr;
+        min-height: 92px;
+        margin: 17px;
+        overflow: hidden;
+        cursor: pointer;
+        border: 1px solid var(--line);
+        background: #16171b;
+        transition: border-color 180ms ease, transform 180ms ease, background 180ms ease;
+      }
+
+      .upload:hover,
+      .upload:focus-visible {
+        outline: 0;
+        border-color: rgba(232, 169, 91, 0.62);
+        background: #191a1e;
+        transform: translateY(-1px);
+      }
+
+      #sourcePreview { width: 92px; height: 92px; background: #050608; object-fit: cover; }
+      .upload-copy { display: flex; align-items: center; gap: 11px; padding: 13px; }
+      .upload-copy i { display: grid; width: 26px; height: 26px; flex: 0 0 auto; place-items: center; border: 1px solid #3e3f43; color: var(--sand); font-size: 16px; font-style: normal; }
+      .upload-copy strong { display: block; margin-bottom: 5px; font-size: 11px; font-weight: 570; }
+      .upload-copy small { display: block; color: var(--muted); font-size: 8px; line-height: 1.5; }
+
+      .section { padding: 16px 21px 18px; border-top: 1px solid var(--line); }
+      .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+      .section-head span { color: #b1b0ad; font-size: 9px; letter-spacing: 0.14em; }
+      .section-head em { color: #4f5054; font-family: Consolas, monospace; font-size: 8px; font-style: normal; }
+
+      .presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+      .preset {
+        min-height: 37px;
+        padding: 5px 3px;
+        cursor: pointer;
+        border: 1px solid var(--line);
+        background: #15161a;
+        color: #898a8c;
+        font-size: 9px;
+        transition: 160ms ease;
+      }
+      .preset:hover { color: #eeeae3; border-color: #424348; }
+      .preset.active { border-color: rgba(232, 169, 91, 0.62); background: var(--sand-soft); color: var(--sand-bright); }
+
+      .control { display: block; margin-top: 14px; }
+      .control:first-of-type { margin-top: 0; }
+      .control-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+      .control-top b { color: #9a9996; font-size: 9px; font-weight: 500; }
+      .control-top output { color: #d5d0c8; font-family: Consolas, monospace; font-size: 8px; }
+
+      input[type="range"] {
+        width: 100%;
+        height: 2px;
+        margin: 0;
+        appearance: none;
+        outline: none;
+        background: linear-gradient(90deg, var(--sand) var(--fill, 50%), #303136 var(--fill, 50%));
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        width: 10px;
+        height: 10px;
+        appearance: none;
+        cursor: ew-resize;
+        border: 2px solid #f3eee5;
+        border-radius: 50%;
+        background: var(--sand);
+        box-shadow: 0 0 0 3px rgba(232, 169, 91, 0.12);
+      }
+      input[type="range"]::-moz-range-thumb {
+        width: 7px;
+        height: 7px;
+        cursor: ew-resize;
+        border: 2px solid #f3eee5;
+        border-radius: 50%;
+        background: var(--sand);
+      }
+
+      .select-row { display: grid; grid-template-columns: 1fr 96px; align-items: center; gap: 12px; margin-top: 14px; }
+      .select-row span { color: #9a9996; font-size: 9px; }
+      select {
+        height: 28px;
+        outline: 0;
+        border: 1px solid var(--line);
+        border-radius: 0;
+        background: #17181c;
+        color: #bdbab4;
+        font-size: 9px;
+      }
+
+      .color-control { display: grid; grid-template-columns: 1fr auto; align-items: center; margin-top: 14px; }
+      .color-control span { color: #9a9996; font-size: 9px; }
+      input[type="color"] { width: 34px; height: 24px; padding: 2px; cursor: pointer; border: 1px solid var(--line); background: #17181c; }
+
+      .privacy-note { margin: 13px 17px 18px; padding: 12px 13px; border: 1px solid var(--line); color: #5e5f61; font-size: 8px; line-height: 1.65; }
+      .privacy-note b { color: #82827f; font-weight: 500; }
+      .panel-foot { display: flex; justify-content: space-between; margin-top: auto; padding: 13px 21px; border-top: 1px solid var(--line); color: #4d4e51; font-family: Consolas, monospace; font-size: 8px; }
+
+      .stage { display: grid; min-width: 0; grid-template-rows: 64px minmax(0, 1fr) 50px; background: #050609; }
+      .toolbar { display: flex; align-items: center; justify-content: space-between; padding: 0 22px; border-bottom: 1px solid var(--line); background: rgba(10, 11, 14, 0.94); }
+      .status { display: flex; align-items: center; gap: 9px; color: #77787b; font-family: Consolas, monospace; font-size: 8px; letter-spacing: 0.1em; }
+      .status i { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 9px rgba(143, 205, 167, 0.75); animation: breathe 2.2s ease-in-out infinite; }
+      @keyframes breathe { 50% { opacity: 0.35; } }
+
+      .actions { display: flex; align-items: center; gap: 7px; }
+      .actions button {
+        height: 32px;
+        cursor: pointer;
+        border: 1px solid var(--line);
+        background: #131419;
+        color: #aaa9a5;
+        font-size: 9px;
+      }
+      .actions button:hover { border-color: #46474b; color: #f4efe7; }
+      .actions .icon { width: 32px; padding: 0; font-size: 11px; }
+      .actions .export { padding: 0 13px; border-color: rgba(232, 169, 91, 0.42); background: var(--sand-soft); color: var(--sand-bright); }
+      .actions .export span { margin-left: 7px; }
+
+      .viewport { position: relative; min-height: 0; overflow: hidden; background: radial-gradient(circle at 50% 45%, #111317, #040507 72%); }
+      #glCanvas { display: block; width: 100%; height: 100%; touch-action: none; }
+      .grid {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        opacity: 0.18;
+        background-image:
+          linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+        background-size: 48px 48px;
+        mask-image: radial-gradient(circle at center, black 15%, transparent 78%);
+      }
+      .corner { position: absolute; width: 19px; height: 19px; pointer-events: none; border-color: rgba(255,255,255,0.18); border-style: solid; }
+      .c1 { top: 22px; left: 22px; border-width: 1px 0 0 1px; }
+      .c2 { top: 22px; right: 22px; border-width: 1px 1px 0 0; }
+      .c3 { right: 22px; bottom: 22px; border-width: 0 1px 1px 0; }
+      .c4 { bottom: 22px; left: 22px; border-width: 0 0 1px 1px; }
+
+      .hint { position: absolute; right: 34px; bottom: 33px; pointer-events: none; color: rgba(255,255,255,0.25); font-size: 8px; }
+      .hint::before { margin-right: 7px; content: "◎"; color: rgba(232, 169, 91, 0.55); }
+
+      .drop-layer {
+        position: absolute;
+        inset: 15px;
+        display: grid;
+        visibility: hidden;
+        place-content: center;
+        border: 1px dashed rgba(232, 169, 91, 0.68);
+        background: rgba(5, 6, 8, 0.82);
+        opacity: 0;
+        pointer-events: none;
+        text-align: center;
+        transition: opacity 150ms ease;
+        backdrop-filter: blur(7px);
+      }
+      .drop-layer strong { font-size: 16px; font-weight: 470; }
+      .drop-layer small { margin-top: 7px; color: var(--sand); font-family: Consolas, monospace; font-size: 8px; letter-spacing: 0.14em; }
+      .viewport.dragging .drop-layer { visibility: visible; opacity: 1; }
+
+      .unsupported {
+        position: absolute;
+        inset: 0;
+        display: none;
+        place-content: center;
+        padding: 30px;
+        background: #08090c;
+        text-align: center;
+      }
+      .unsupported strong { font-size: 17px; font-weight: 500; }
+      .unsupported p { max-width: 420px; color: #777; font-size: 10px; line-height: 1.7; }
+
+      .readout { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 15px; padding: 0 22px; border-top: 1px solid var(--line); background: #0b0c0f; }
+      .play-mini { width: 28px; height: 28px; cursor: pointer; border: 1px solid var(--line); background: #131419; color: #aaa9a5; font-size: 8px; }
+      .flow-track { position: relative; height: 2px; overflow: hidden; background: #292a2e; }
+      .flow-track i { position: absolute; top: 0; bottom: 0; left: 0; width: 36%; background: linear-gradient(90deg, transparent, var(--sand), transparent); animation: stream 7s linear infinite; }
+      .paused .flow-track i { animation-play-state: paused; }
+      @keyframes stream { from { transform: translateX(-110%); } to { transform: translateX(310%); } }
+      .metrics { display: flex; gap: 16px; color: #55565a; font-family: Consolas, monospace; font-size: 8px; }
+      .metrics b { margin-right: 4px; color: #a3a29f; font-weight: 400; }
+
+      .toast {
+        position: fixed;
+        bottom: 67px;
+        left: calc(50% + 172px);
+        z-index: 20;
+        padding: 10px 14px;
+        border: 1px solid rgba(255,255,255,0.13);
+        background: rgba(17,18,21,0.94);
+        color: #d8d4cc;
+        font-size: 9px;
+        opacity: 0;
+        pointer-events: none;
+        transform: translate(-50%, 8px);
+        transition: 180ms ease;
+        backdrop-filter: blur(10px);
+      }
+      .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+      @media (max-width: 900px) {
+        body { overflow: auto; }
+        .app { grid-template-columns: 1fr; height: auto; min-height: 100vh; }
+        .stage { position: sticky; top: 0; z-index: 5; order: -1; height: 58vh; min-height: 420px; grid-template-rows: 56px minmax(0, 1fr) 44px; }
+        .panel { display: grid; grid-template-columns: repeat(2, 1fr); overflow: visible; border-right: 0; }
+        .brand, .upload, .privacy-note, .panel-foot { grid-column: 1 / -1; }
+        .toast { left: 50%; }
+      }
+
+      @media (max-width: 580px) {
+        .stage { height: 54vh; min-height: 360px; }
+        .panel { display: block; }
+        .toolbar { padding: 0 12px; }
+        .status span { display: inline-block; max-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .actions .export { padding: 0 9px; }
+        .hint { display: none; }
+        .metrics span:nth-child(3) { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app" id="app">
+      <aside class="panel">
+        <header class="brand">
+          <div class="brand-mark" aria-hidden="true"><i></i></div>
+          <div>
+            <p class="eyebrow">IMAGE MATTER / 02</p>
+            <h1>GRAINFLOW <span>流沙实验室</span></h1>
+          </div>
+        </header>
+
+        <section class="upload" id="uploadCard" tabindex="0" role="button" aria-label="上传图片">
+          <canvas id="sourcePreview" width="184" height="184" aria-label="输入图片预览"></canvas>
+          <div class="upload-copy">
+            <i>＋</i>
+            <div>
+              <strong>替换输入图片</strong>
+              <small>点击或拖入 JPG / PNG / WebP<br />图片仅在本地处理</small>
+            </div>
+          </div>
+          <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+        </section>
+
+        <section class="section">
+          <div class="section-head"><span>流动预设</span><em>01 / PRESET</em></div>
+          <div class="presets" id="presetGroup">
+            <button class="preset active" data-preset="silk">丝绒流沙</button>
+            <button class="preset" data-preset="hold">原图守形</button>
+            <button class="preset" data-preset="melt">重力融化</button>
+          </div>
+        </section>
+
+        <section class="section">
+          <div class="section-head"><span>粒子取样</span><em>02 / SOURCE</em></div>
+          <label class="control">
+            <span class="control-top"><b>粒子密度</b><output data-output="density">72K</output></span>
+            <input data-control="density" type="range" min="12" max="140" step="1" value="72" />
+          </label>
+          <label class="control">
+            <span class="control-top"><b>背景剔除</b><output data-output="threshold">8%</output></span>
+            <input data-control="threshold" type="range" min="0" max="60" step="1" value="8" />
+          </label>
+          <label class="control">
+            <span class="control-top"><b>颗粒尺寸</b><output data-output="pointSize">1.2 px</output></span>
+            <input data-control="pointSize" type="range" min="0.5" max="3.5" step="0.1" value="1.2" />
+          </label>
+          <label class="select-row">
+            <span>粒子形状</span>
+            <select id="shapeSelect" data-control="shape" aria-label="粒子形状">
+              <option value="0">圆沙</option>
+              <option value="1">方晶</option>
+              <option value="2">微光</option>
+            </select>
+          </label>
+        </section>
+
+        <section class="section">
+          <div class="section-head"><span>流体运动</span><em>03 / MOTION</em></div>
+          <label class="control">
+            <span class="control-top"><b>下落速度</b><output data-output="flowSpeed">0.08×</output></span>
+            <input data-control="flowSpeed" type="range" min="0.02" max="0.5" step="0.01" value="0.08" />
+          </label>
+          <label class="control">
+            <span class="control-top"><b>重力曲线</b><output data-output="gravity">55%</output></span>
+            <input data-control="gravity" type="range" min="0" max="100" step="1" value="55" />
+          </label>
+          <label class="control">
+            <span class="control-top"><b>轮廓保持</b><output data-output="shapeHold">88%</output></span>
+            <input data-control="shapeHold" type="range" min="0" max="100" step="1" value="88" />
+          </label>
+          <label class="control">
+            <span class="control-top"><b>流体黏性</b><output data-output="viscosity">72%</output></span>
+            <input data-control="viscosity" type="range" min="0" max="100" step="1" value="72" />
+          </label>
+          <label class="control">
+            <span class="control-top"><b>涡流扰动</b><output data-output="turbulence">18%</output></span>
+            <input data-control="turbulence" type="range" min="0" max="100" step="1" value="18" />
+          </label>
+          <label class="control">
+            <span class="control-top"><b>沙堆扩散</b><output data-output="spread">24%</output></span>
+            <input data-control="spread" type="range" min="0" max="100" step="1" value="24" />
+          </label>
+          <label class="control">
+            <span class="control-top"><b>鼠标扰动</b><output data-output="pointerPower">24%</output></span>
+            <input data-control="pointerPower" type="range" min="0" max="100" step="1" value="24" />
+          </label>
+        </section>
+
+        <section class="section">
+          <div class="section-head"><span>视觉合成</span><em>04 / COMPOSITE</em></div>
+          <label class="control">
+            <span class="control-top"><b>运动拖尾</b><output data-output="trail">28%</output></span>
+            <input data-control="trail" type="range" min="0" max="95" step="1" value="28" />
+          </label>
+          <label class="control">
+            <span class="control-top"><b>边缘辉光</b><output data-output="glow">12%</output></span>
+            <input data-control="glow" type="range" min="0" max="100" step="1" value="12" />
+          </label>
+          <label class="control">
+            <span class="control-top"><b>画面亮度</b><output data-output="exposure">100%</output></span>
+            <input data-control="exposure" type="range" min="60" max="160" step="1" value="100" />
+          </label>
+          <label class="color-control"><span>背景颜色</span><input id="backgroundColor" type="color" value="#050608" aria-label="背景颜色" /></label>
+        </section>
+
+        <p class="privacy-note"><b>效果结构：</b>原图表面粒子 + 慢速重力流 + 黏性收束 + 底部沙堆。亮度与颜色直接取自输入图片，不做统一染色。</p>
+        <footer class="panel-foot"><span>WEBGL2 / GPU</span><span id="particleText">— PARTICLES</span></footer>
+      </aside>
+
+      <main class="stage">
+        <nav class="toolbar">
+          <div class="status"><i></i><span id="statusText">INITIALIZING GRAIN FIELD</span></div>
+          <div class="actions">
+            <button class="icon" id="restartButton" type="button" title="重置流动" aria-label="重置流动">↺</button>
+            <button class="icon" id="playButton" type="button" title="暂停" aria-label="播放或暂停">Ⅱ</button>
+            <button class="export" id="exportButton" type="button">导出画面 <span>↗</span></button>
+          </div>
+        </nav>
+
+        <div class="viewport" id="viewport">
+          <canvas id="glCanvas"></canvas>
+          <div class="grid" aria-hidden="true"></div>
+          <i class="corner c1"></i><i class="corner c2"></i><i class="corner c3"></i><i class="corner c4"></i>
+          <div class="hint">移动鼠标可轻推粒子</div>
+          <div class="drop-layer" id="dropLayer"><strong>释放图片，重建流沙粒子场</strong><small>DROP TO RECONSTRUCT</small></div>
+          <div class="unsupported" id="unsupported"><strong>当前浏览器不支持 WebGL2</strong><p>请使用最新版 Chrome 或 Edge，并确认已开启硬件加速。</p></div>
+        </div>
+
+        <footer class="readout" id="readout">
+          <button class="play-mini" id="miniPlay" type="button" aria-label="播放或暂停">Ⅱ</button>
+          <div class="flow-track"><i></i></div>
+          <div class="metrics">
+            <span><b id="fpsText">—</b>FPS</span>
+            <span><b id="resolutionText">—</b>INPUT</span>
+            <span><b>LOCAL</b>PROCESSING</span>
+          </div>
+        </footer>
+      </main>
+    </div>
+
+    <div class="toast" id="toast" role="status"></div>
+
+    <script>
+      (() => {
+        'use strict';
+
+        const vertexShaderSource = `#version 300 es
+precision highp float;
+
+layout(location = 0) in vec3 aHome;
+layout(location = 1) in vec4 aColor;
+layout(location = 2) in vec4 aSeed;
+
+uniform float uTime;
+uniform float uFlowSpeed;
+uniform float uGravity;
+uniform float uShapeHold;
+uniform float uViscosity;
+uniform float uTurbulence;
+uniform float uSpread;
+uniform float uPointSize;
+uniform float uDpr;
+uniform float uFlowPass;
+uniform float uBloomPass;
+uniform float uGlow;
+uniform vec2 uPointer;
+uniform float uPointerPower;
+
+out vec4 vColor;
+out float vAlpha;
+
+float ease(float x) {
+  x = clamp(x, 0.0, 1.0);
+  return x * x * (3.0 - 2.0 * x);
+}
+
+void main() {
+  vec2 p = aHome.xy;
+  float speed = 0.016 + uFlowSpeed * 0.22;
+  float phase = fract(uTime * speed + aSeed.z);
+  float fall = ease((phase - 0.035) / 0.84);
+  float gravityCurve = pow(fall, mix(1.75, 0.58, uGravity));
+  float flowShare = mix(0.66, 0.09, uShapeHold);
+  float streamMask = 1.0 - step(flowShare, aSeed.w);
+
+  float waveA = sin(aHome.y * 11.0 + uTime * 0.24 + aSeed.x * 8.0);
+  float waveB = cos(aHome.x * 13.0 - uTime * 0.19 + aSeed.y * 9.0);
+  vec2 curl = vec2(waveA + waveB * 0.4, waveB - waveA * 0.35);
+
+  if (uFlowPass > 0.5) {
+    float floorY = -0.89 + aSeed.y * 0.018;
+    float fallDistance = max(0.08, aHome.y - floorY);
+    p.y = aHome.y - gravityCurve * fallDistance;
+
+    float neck = fall * (0.28 + uViscosity * 0.5);
+    p.x = mix(aHome.x, aHome.x * mix(0.93, 0.48, uViscosity), neck);
+    p += curl * uTurbulence * vec2(0.035, 0.013) * (0.25 + fall);
+
+    float settle = ease((phase - 0.73) / 0.20);
+    float poolOffset = (aSeed.x - 0.5) * (0.08 + uSpread * 1.15);
+    float poolX = p.x + poolOffset * settle;
+    float dune = abs(sin(poolX * 5.5 + aSeed.y * 4.0)) * (0.012 + uSpread * 0.028);
+    p.x = mix(p.x, poolX, settle);
+    p.y = mix(p.y, floorY + dune, settle);
+  } else {
+    float sag = (1.0 - uShapeHold) * 0.028 * (0.25 + aSeed.z);
+    p.y -= sag;
+    p += curl * uTurbulence * 0.004 * (1.0 - uShapeHold * 0.72);
+  }
+
+  vec2 pointerDelta = p - uPointer;
+  float pointerDistance = length(pointerDelta);
+  float pointerInfluence = exp(-pointerDistance * pointerDistance * 15.0) * uPointerPower;
+  p += normalize(pointerDelta + vec2(0.0001)) * pointerInfluence * 0.055 * (0.35 + aSeed.x);
+
+  float depth = 1.0 / (1.0 + aHome.z * 0.07);
+  gl_Position = vec4(p * depth, 0.0, 1.0);
+
+  float sizeVariation = 0.72 + aSeed.y * 0.62;
+  float shimmer = 0.94 + sin(uTime * 0.72 + aSeed.x * 17.0) * 0.06;
+  float bloomScale = mix(1.0, 3.4, step(0.5, uBloomPass));
+  gl_PointSize = max(1.0, uPointSize * uDpr * sizeVariation * shimmer * bloomScale);
+
+  float baseAlpha = mix(0.62, 0.98, uShapeHold) * (1.0 - streamMask * 0.1);
+  float flowBirth = smoothstep(0.01, 0.08, phase);
+  float flowDeath = 1.0 - smoothstep(0.88, 0.995, phase);
+  float flowAlpha = streamMask * flowBirth * flowDeath * (0.48 + aSeed.x * 0.42);
+  vAlpha = mix(baseAlpha, flowAlpha, step(0.5, uFlowPass)) * aColor.a;
+  vAlpha *= mix(1.0, 0.18 * uGlow, step(0.5, uBloomPass));
+  vColor = vec4(aColor.rgb, aColor.a);
+}`;
+
+        const fragmentShaderSource = `#version 300 es
+precision highp float;
+
+in vec4 vColor;
+in float vAlpha;
+uniform float uBloomPass;
+uniform float uShape;
+out vec4 outColor;
+
+void main() {
+  vec2 uv = gl_PointCoord - 0.5;
+  float circleDistance = length(uv) * 2.0;
+  float diamondDistance = (abs(uv.x) + abs(uv.y)) * 1.42;
+  float squareDistance = max(abs(uv.x), abs(uv.y)) * 2.0;
+  float distanceField = circleDistance;
+  if (uShape > 0.5 && uShape < 1.5) distanceField = squareDistance;
+  if (uShape > 1.5) distanceField = diamondDistance;
+
+  float core = smoothstep(1.0, 0.2, distanceField);
+  if (uShape > 1.5) core *= 0.72 + smoothstep(0.28, 0.0, abs(uv.x)) * 0.28;
+  float halo = exp(-circleDistance * circleDistance * 3.4);
+  float shape = mix(core, halo, step(0.5, uBloomPass));
+  if (shape < 0.012) discard;
+  outColor = vec4(vColor.rgb, shape * vAlpha);
+}`;
+
+        const fullscreenVertexSource = `#version 300 es
+precision highp float;
+out vec2 vUv;
+void main() {
+  vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+  vUv = p;
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+        const fadeFragmentSource = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D uPrevious;
+uniform float uDecay;
+out vec4 outColor;
+void main() {
+  outColor = vec4(texture(uPrevious, vUv).rgb * uDecay, 1.0);
+}`;
+
+        const screenFragmentSource = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D uScene;
+uniform vec2 uResolution;
+uniform vec3 uBackground;
+uniform float uExposure;
+uniform float uTime;
+out vec4 outColor;
+
+float hash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+void main() {
+  vec3 grains = texture(uScene, vUv).rgb * uExposure;
+  float vignette = 1.0 - smoothstep(0.2, 1.05, length((vUv - 0.5) * vec2(1.0, uResolution.y / uResolution.x)));
+  vec3 background = uBackground * (0.73 + vignette * 0.27);
+  float grain = (hash(gl_FragCoord.xy + fract(uTime) * 91.0) - 0.5) * 0.006;
+  outColor = vec4(background + grains + grain, 1.0);
+}`;
+
+        const $ = selector => document.querySelector(selector);
+        const $$ = selector => [...document.querySelectorAll(selector)];
+
+        function compile(gl, type, source) {
+          const shader = gl.createShader(type);
+          gl.shaderSource(shader, source);
+          gl.compileShader(shader);
+          if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+            throw new Error(gl.getShaderInfoLog(shader) || 'Shader compilation failed');
+          }
+          return shader;
+        }
+
+        function createProgram(gl, vertex, fragment) {
+          const result = gl.createProgram();
+          gl.attachShader(result, compile(gl, gl.VERTEX_SHADER, vertex));
+          gl.attachShader(result, compile(gl, gl.FRAGMENT_SHADER, fragment));
+          gl.linkProgram(result);
+          if (!gl.getProgramParameter(result, gl.LINK_STATUS)) {
+            throw new Error(gl.getProgramInfoLog(result) || 'Program link failed');
+          }
+          return result;
+        }
+
+        function smoothstep(a, b, value) {
+          const x = Math.max(0, Math.min(1, (value - a) / Math.max(0.0001, b - a)));
+          return x * x * (3 - 2 * x);
+        }
+
+        function hash2(x, y, seed = 0) {
+          const value = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123;
+          return value - Math.floor(value);
+        }
+
+        function hexToRgb(hex) {
+          const value = hex.replace('#', '');
+          return [0, 2, 4].map(index => parseInt(value.slice(index, index + 2), 16) / 255);
+        }
+
+        class SandflowEngine {
+          constructor(canvas, callbacks = {}) {
+            this.canvas = canvas;
+            this.callbacks = callbacks;
+            this.gl = canvas.getContext('webgl2', {
+              alpha: false,
+              antialias: false,
+              depth: false,
+              stencil: false,
+              preserveDrawingBuffer: true,
+              powerPreference: 'high-performance'
+            });
+            if (!this.gl) throw new Error('WEBGL2_UNAVAILABLE');
+
+            this.settings = {
+              density: 72,
+              threshold: 8,
+              pointSize: 1.2,
+              shape: 0,
+              flowSpeed: 0.08,
+              gravity: 55,
+              shapeHold: 88,
+              viscosity: 72,
+              turbulence: 18,
+              spread: 24,
+              pointerPower: 24,
+              trail: 28,
+              glow: 12,
+              exposure: 100,
+              background: '#050608'
+            };
+            this.time = 0;
+            this.playing = true;
+            this.lastFrame = performance.now();
+            this.frameSamples = 0;
+            this.fpsClock = this.lastFrame;
+            this.pointer = [5, 5];
+            this.pointerTarget = [5, 5];
+            this.sourceCanvas = document.createElement('canvas');
+            this.particleCount = 0;
+
+            this.initGL();
+            this.resizeObserver = new ResizeObserver(() => this.resize());
+            this.resizeObserver.observe(canvas.parentElement);
+            this.resize();
+            this.frame = this.frame.bind(this);
+            requestAnimationFrame(this.frame);
+          }
+
+          initGL() {
+            const gl = this.gl;
+            this.particleProgram = createProgram(gl, vertexShaderSource, fragmentShaderSource);
+            this.fadeProgram = createProgram(gl, fullscreenVertexSource, fadeFragmentSource);
+            this.screenProgram = createProgram(gl, fullscreenVertexSource, screenFragmentSource);
+            this.vao = gl.createVertexArray();
+            gl.bindVertexArray(this.vao);
+            this.buffers = [3, 4, 4].map((size, index) => {
+              const buffer = gl.createBuffer();
+              gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+              gl.bufferData(gl.ARRAY_BUFFER, 0, gl.DYNAMIC_DRAW);
+              gl.enableVertexAttribArray(index);
+              gl.vertexAttribPointer(index, size, gl.FLOAT, false, 0, 0);
+              return buffer;
+            });
+            gl.bindVertexArray(null);
+          }
+
+          createTarget(width, height) {
+            const gl = this.gl;
+            const texture = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, texture);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+            const framebuffer = gl.createFramebuffer();
+            gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+            if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+              throw new Error('无法创建反馈缓冲区');
+            }
+            return { texture, framebuffer };
+          }
+
+          resize() {
+            const rect = this.canvas.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const width = Math.max(2, Math.round(rect.width * dpr));
+            const height = Math.max(2, Math.round(rect.height * dpr));
+            if (this.canvas.width === width && this.canvas.height === height) return;
+            this.canvas.width = width;
+            this.canvas.height = height;
+            this.dpr = dpr;
+            if (this.targets) {
+              this.targets.forEach(target => {
+                this.gl.deleteTexture(target.texture);
+                this.gl.deleteFramebuffer(target.framebuffer);
+              });
+            }
+            this.targets = [this.createTarget(width, height), this.createTarget(width, height)];
+            this.targetIndex = 0;
+            this.clearTrails();
+            if (this.sourceCanvas.width) {
+              clearTimeout(this.resizeRebuildTimer);
+              this.resizeRebuildTimer = setTimeout(() => this.buildParticles(), 100);
+            }
+          }
+
+          setSetting(key, value) {
+            this.settings[key] = key === 'background' ? value : Number(value);
+            if ((key === 'density' || key === 'threshold') && this.sourceCanvas.width) {
+              clearTimeout(this.rebuildTimer);
+              this.rebuildTimer = setTimeout(() => this.buildParticles(), 90);
+            }
+            if (key === 'trail' || key === 'background') this.clearTrails();
+          }
+
+          setSource(source, width, height) {
+            const maxDimension = 720;
+            const scale = Math.min(1, maxDimension / Math.max(width, height));
+            const targetWidth = Math.max(2, Math.round(width * scale));
+            const targetHeight = Math.max(2, Math.round(height * scale));
+            this.sourceCanvas.width = targetWidth;
+            this.sourceCanvas.height = targetHeight;
+            const context = this.sourceCanvas.getContext('2d', { willReadFrequently: true });
+            context.clearRect(0, 0, targetWidth, targetHeight);
+            context.drawImage(source, 0, 0, targetWidth, targetHeight);
+            this.callbacks.onSource?.(width, height, source);
+            this.buildParticles();
+            this.restart();
+          }
+
+          buildParticles() {
+            const width = this.sourceCanvas.width;
+            const height = this.sourceCanvas.height;
+            if (!width || !height) return;
+            const context = this.sourceCanvas.getContext('2d', { willReadFrequently: true });
+            const data = context.getImageData(0, 0, width, height).data;
+            const corners = [[0, 0], [width - 1, 0], [0, height - 1], [width - 1, height - 1]];
+            const background = [0, 1, 2].map(channel => corners.reduce((sum, point) => {
+              return sum + data[(point[1] * width + point[0]) * 4 + channel] / 255;
+            }, 0) / corners.length);
+            const threshold = this.settings.threshold / 100;
+            const candidates = [];
+
+            for (let y = 0; y < height; y += 1) {
+              for (let x = 0; x < width; x += 1) {
+                const index = (y * width + x) * 4;
+                const r = data[index] / 255;
+                const g = data[index + 1] / 255;
+                const b = data[index + 2] / 255;
+                const alpha = data[index + 3] / 255;
+                if (alpha < 0.035) continue;
+
+                const distance = Math.hypot(r - background[0], g - background[1], b - background[2]) / 1.732;
+                const separation = threshold < 0.005 ? 1 : smoothstep(threshold * 0.5, threshold + 0.1, distance);
+                const weight = alpha * separation;
+                if (weight < 0.025) continue;
+
+                const rightIndex = (y * width + Math.min(width - 1, x + 1)) * 4;
+                const belowIndex = (Math.min(height - 1, y + 1) * width + x) * 4;
+                const detail = Math.min(1, (
+                  Math.abs(r - data[rightIndex] / 255) +
+                  Math.abs(g - data[rightIndex + 1] / 255) +
+                  Math.abs(b - data[rightIndex + 2] / 255) +
+                  Math.abs(r - data[belowIndex] / 255) +
+                  Math.abs(g - data[belowIndex + 1] / 255) +
+                  Math.abs(b - data[belowIndex + 2] / 255)
+                ) * 0.65);
+                candidates.push({ x, y, r, g, b, alpha: Math.min(1, 0.38 + weight * 0.72), weight, detail });
+              }
+            }
+
+            if (candidates.length < 120 && threshold > 0) {
+              const previousThreshold = this.settings.threshold;
+              this.settings.threshold = 0;
+              this.buildParticles();
+              this.settings.threshold = previousThreshold;
+              return;
+            }
+
+            const targetCount = Math.round(this.settings.density * 1000);
+            const probability = Math.min(1, targetCount / Math.max(1, candidates.length));
+            const selected = [];
+            if (candidates.length <= targetCount) {
+              selected.push(...candidates);
+            } else {
+              candidates.forEach(point => {
+                const importance = 0.58 + point.weight * 0.28 + point.detail * 0.8;
+                if (hash2(point.x, point.y, 3.7) < probability * importance) selected.push(point);
+              });
+              if (selected.length > targetCount) {
+                selected.sort((a, b) => {
+                  const rankA = hash2(a.x, a.y, 11.2) / (0.62 + a.weight * 0.3 + a.detail * 0.9);
+                  const rankB = hash2(b.x, b.y, 11.2) / (0.62 + b.weight * 0.3 + b.detail * 0.9);
+                  return rankA - rankB;
+                });
+                selected.length = targetCount;
+              }
+            }
+
+            const homes = new Float32Array(selected.length * 3);
+            const colors = new Float32Array(selected.length * 4);
+            const seeds = new Float32Array(selected.length * 4);
+            const imageAspect = width / height;
+            const stageAspect = this.canvas.width / this.canvas.height;
+            let scaleX = 0.72;
+            let scaleY = 0.72;
+            if (imageAspect > stageAspect) scaleY *= stageAspect / imageAspect;
+            else scaleX *= imageAspect / stageAspect;
+
+            selected.forEach((point, index) => {
+              const seedA = hash2(point.x, point.y, 0.8);
+              const seedB = hash2(point.x, point.y, 1.9);
+              const seedC = hash2(point.x, point.y, 4.6);
+              const seedD = hash2(point.x, point.y, 8.3);
+              const homeX = ((point.x + 0.5) / width * 2 - 1) * scaleX;
+              const homeY = (1 - (point.y + 0.5) / height * 2) * scaleY + 0.08;
+              homes.set([homeX, homeY, (seedB - 0.5) * 0.7], index * 3);
+              colors.set([point.r, point.g, point.b, point.alpha], index * 4);
+              seeds.set([seedA, seedB, seedC, seedD], index * 4);
+            });
+
+            [homes, colors, seeds].forEach((array, index) => {
+              this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.buffers[index]);
+              this.gl.bufferData(this.gl.ARRAY_BUFFER, array, this.gl.DYNAMIC_DRAW);
+            });
+            this.particleCount = selected.length;
+            this.clearTrails();
+            this.callbacks.onParticles?.(selected.length, candidates.length);
+          }
+
+          clearTrails() {
+            if (!this.targets) return;
+            const gl = this.gl;
+            this.targets.forEach(target => {
+              gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+              gl.clearColor(0, 0, 0, 1);
+              gl.clear(gl.COLOR_BUFFER_BIT);
+            });
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          }
+
+          restart() {
+            this.time = 0;
+            this.clearTrails();
+          }
+
+          togglePlay(force) {
+            this.playing = typeof force === 'boolean' ? force : !this.playing;
+            return this.playing;
+          }
+
+          setPointer(x, y, inside = true) {
+            this.pointerTarget[0] = inside ? x : 5;
+            this.pointerTarget[1] = inside ? y : 5;
+          }
+
+          setUniform(program, name, value) {
+            const gl = this.gl;
+            const location = gl.getUniformLocation(program, name);
+            if (Array.isArray(value)) {
+              if (value.length === 2) gl.uniform2fv(location, value);
+              if (value.length === 3) gl.uniform3fv(location, value);
+            } else {
+              gl.uniform1f(location, value);
+            }
+          }
+
+          drawParticles(flowPass, bloomPass) {
+            const gl = this.gl;
+            const uniforms = {
+              uTime: this.time,
+              uFlowSpeed: this.settings.flowSpeed,
+              uGravity: this.settings.gravity / 100,
+              uShapeHold: this.settings.shapeHold / 100,
+              uViscosity: this.settings.viscosity / 100,
+              uTurbulence: this.settings.turbulence / 100,
+              uSpread: this.settings.spread / 100,
+              uPointSize: this.settings.pointSize,
+              uDpr: this.dpr,
+              uFlowPass: flowPass,
+              uBloomPass: bloomPass,
+              uGlow: this.settings.glow / 100,
+              uPointer: this.pointer,
+              uPointerPower: this.settings.pointerPower / 100,
+              uShape: this.settings.shape
+            };
+            Object.entries(uniforms).forEach(entry => this.setUniform(this.particleProgram, entry[0], entry[1]));
+            gl.drawArrays(gl.POINTS, 0, this.particleCount);
+          }
+
+          frame(now) {
+            const delta = Math.min(0.05, (now - this.lastFrame) / 1000);
+            this.lastFrame = now;
+            if (this.playing) this.time += delta;
+            this.pointer[0] += (this.pointerTarget[0] - this.pointer[0]) * 0.12;
+            this.pointer[1] += (this.pointerTarget[1] - this.pointer[1]) * 0.12;
+            this.render();
+
+            this.frameSamples += 1;
+            if (now - this.fpsClock > 600) {
+              const fps = Math.round(this.frameSamples * 1000 / (now - this.fpsClock));
+              this.callbacks.onFps?.(fps);
+              this.frameSamples = 0;
+              this.fpsClock = now;
+            }
+            requestAnimationFrame(this.frame);
+          }
+
+          render() {
+            if (!this.targets) return;
+            const gl = this.gl;
+            const width = this.canvas.width;
+            const height = this.canvas.height;
+            const previous = this.targets[this.targetIndex];
+            const current = this.targets[1 - this.targetIndex];
+            gl.viewport(0, 0, width, height);
+
+            gl.bindFramebuffer(gl.FRAMEBUFFER, current.framebuffer);
+            gl.disable(gl.BLEND);
+            gl.useProgram(this.fadeProgram);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, previous.texture);
+            gl.uniform1i(gl.getUniformLocation(this.fadeProgram, 'uPrevious'), 0);
+            const trail = this.settings.trail / 100;
+            const decay = trail < 0.01 ? 0 : 0.68 + trail * 0.31;
+            gl.uniform1f(gl.getUniformLocation(this.fadeProgram, 'uDecay'), Math.min(0.982, decay));
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+            if (this.particleCount) {
+              gl.enable(gl.BLEND);
+              gl.useProgram(this.particleProgram);
+              gl.bindVertexArray(this.vao);
+              const glow = this.settings.glow / 100;
+              if (glow > 0.01) {
+                gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+                this.drawParticles(0, 1);
+                this.drawParticles(1, 1);
+              }
+              gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+              this.drawParticles(0, 0);
+              this.drawParticles(1, 0);
+              gl.bindVertexArray(null);
+              gl.disable(gl.BLEND);
+            }
+
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+            gl.useProgram(this.screenProgram);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, current.texture);
+            gl.uniform1i(gl.getUniformLocation(this.screenProgram, 'uScene'), 0);
+            gl.uniform2f(gl.getUniformLocation(this.screenProgram, 'uResolution'), width, height);
+            gl.uniform3fv(gl.getUniformLocation(this.screenProgram, 'uBackground'), hexToRgb(this.settings.background));
+            gl.uniform1f(gl.getUniformLocation(this.screenProgram, 'uExposure'), this.settings.exposure / 100);
+            gl.uniform1f(gl.getUniformLocation(this.screenProgram, 'uTime'), this.time);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+            this.targetIndex = 1 - this.targetIndex;
+          }
+
+          capture() {
+            this.render();
+            return new Promise(resolve => this.canvas.toBlob(resolve, 'image/png'));
+          }
+        }
+
+        const canvas = $('#glCanvas');
+        const uploadCard = $('#uploadCard');
+        const fileInput = $('#fileInput');
+        const viewport = $('#viewport');
+        const preview = $('#sourcePreview');
+        const previewContext = preview.getContext('2d');
+        const toast = $('#toast');
+        let toastTimer;
+        let engine;
+
+        const formats = {
+          density: value => `${Math.round(value)}K`,
+          threshold: value => `${Math.round(value)}%`,
+          pointSize: value => `${Number(value).toFixed(1)} px`,
+          flowSpeed: value => `${Number(value).toFixed(2)}×`,
+          gravity: value => `${Math.round(value)}%`,
+          shapeHold: value => `${Math.round(value)}%`,
+          viscosity: value => `${Math.round(value)}%`,
+          turbulence: value => `${Math.round(value)}%`,
+          spread: value => `${Math.round(value)}%`,
+          pointerPower: value => `${Math.round(value)}%`,
+          trail: value => `${Math.round(value)}%`,
+          glow: value => `${Math.round(value)}%`,
+          exposure: value => `${Math.round(value)}%`
+        };
+
+        const presets = {
+          silk: { flowSpeed: 0.08, gravity: 55, shapeHold: 88, viscosity: 72, turbulence: 18, spread: 24, trail: 28, glow: 12 },
+          hold: { flowSpeed: 0.04, gravity: 38, shapeHold: 97, viscosity: 86, turbulence: 5, spread: 10, trail: 8, glow: 5 },
+          melt: { flowSpeed: 0.22, gravity: 86, shapeHold: 38, viscosity: 46, turbulence: 38, spread: 58, trail: 62, glow: 22 }
+        };
+
+        function showToast(message) {
+          toast.textContent = message;
+          toast.classList.add('show');
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+        }
+
+        function updateRange(input) {
+          const ratio = (Number(input.value) - Number(input.min)) / (Number(input.max) - Number(input.min));
+          input.style.setProperty('--fill', `${ratio * 100}%`);
+          const output = document.querySelector(`[data-output="${input.dataset.control}"]`);
+          if (output) output.value = formats[input.dataset.control]?.(input.value) || input.value;
+        }
+
+        function setControl(key, value, notify = true) {
+          const input = document.querySelector(`[data-control="${key}"]`);
+          if (!input) return;
+          input.value = value;
+          if (input.type === 'range') updateRange(input);
+          if (notify) engine?.setSetting(key, value);
+        }
+
+        function applyPreset(name) {
+          Object.entries(presets[name]).forEach(entry => setControl(entry[0], entry[1]));
+          $$('.preset').forEach(button => button.classList.toggle('active', button.dataset.preset === name));
+          engine.restart();
+          const names = { silk: '丝绒流沙', hold: '原图守形', melt: '重力融化' };
+          showToast(`已应用：${names[name]}`);
+        }
+
+        function drawPreview(source) {
+          previewContext.clearRect(0, 0, preview.width, preview.height);
+          previewContext.fillStyle = '#050608';
+          previewContext.fillRect(0, 0, preview.width, preview.height);
+          const sourceWidth = source.naturalWidth || source.width;
+          const sourceHeight = source.naturalHeight || source.height;
+          const scale = Math.max(preview.width / sourceWidth, preview.height / sourceHeight);
+          const width = sourceWidth * scale;
+          const height = sourceHeight * scale;
+          previewContext.drawImage(source, (preview.width - width) / 2, (preview.height - height) / 2, width, height);
+        }
+
+        function makeDemoImage() {
+          const demo = document.createElement('canvas');
+          demo.width = 720;
+          demo.height = 780;
+          const context = demo.getContext('2d');
+          context.clearRect(0, 0, demo.width, demo.height);
+
+          const orb = context.createRadialGradient(332, 280, 20, 360, 360, 310);
+          orb.addColorStop(0, '#fff0af');
+          orb.addColorStop(0.23, '#f78f58');
+          orb.addColorStop(0.53, '#d94b76');
+          orb.addColorStop(0.77, '#714ca5');
+          orb.addColorStop(1, '#19364d');
+          context.fillStyle = orb;
+          context.beginPath();
+          context.arc(360, 360, 286, 0, Math.PI * 2);
+          context.fill();
+
+          context.globalCompositeOperation = 'destination-out';
+          context.beginPath();
+          context.arc(496, 244, 142, 0, Math.PI * 2);
+          context.fill();
+          context.globalCompositeOperation = 'source-over';
+
+          const wave = context.createLinearGradient(100, 500, 620, 690);
+          wave.addColorStop(0, '#55c7b8');
+          wave.addColorStop(0.52, '#e9d98d');
+          wave.addColorStop(1, '#f19b5d');
+          context.fillStyle = wave;
+          context.beginPath();
+          context.moveTo(76, 572);
+          context.bezierCurveTo(190, 480, 292, 530, 358, 600);
+          context.bezierCurveTo(430, 680, 536, 686, 650, 570);
+          context.bezierCurveTo(628, 694, 534, 752, 364, 730);
+          context.bezierCurveTo(202, 710, 104, 662, 76, 572);
+          context.fill();
+
+          context.globalAlpha = 0.92;
+          context.strokeStyle = '#f7d995';
+          context.lineWidth = 13;
+          context.lineCap = 'round';
+          for (let index = 0; index < 7; index += 1) {
+            const angle = -1.12 + index * 0.29;
+            context.beginPath();
+            context.moveTo(344 + Math.cos(angle) * 218, 360 + Math.sin(angle) * 218);
+            context.lineTo(344 + Math.cos(angle) * 260, 360 + Math.sin(angle) * 260);
+            context.stroke();
+          }
+          context.globalAlpha = 1;
+          return demo;
+        }
+
+        function setSource(source, width, height) {
+          drawPreview(source);
+          engine.setSource(source, width, height);
+        }
+
+        function readFile(file) {
+          if (!file || !file.type.startsWith('image/')) {
+            showToast('请选择 JPG、PNG 或 WebP 图片');
+            return;
+          }
+          if (file.size > 25 * 1024 * 1024) {
+            showToast('图片大小不能超过 25 MB');
+            return;
+          }
+          const url = URL.createObjectURL(file);
+          const image = new Image();
+          image.onload = () => {
+            setSource(image, image.naturalWidth, image.naturalHeight);
+            $('#statusText').textContent = 'SOURCE RECONSTRUCTED';
+            showToast(`已生成 ${file.name} 的流沙粒子场`);
+            URL.revokeObjectURL(url);
+          };
+          image.onerror = () => {
+            URL.revokeObjectURL(url);
+            showToast('无法读取这张图片');
+          };
+          image.src = url;
+        }
+
+        function updatePlayUi(playing) {
+          $('#playButton').textContent = playing ? 'Ⅱ' : '▶';
+          $('#miniPlay').textContent = playing ? 'Ⅱ' : '▶';
+          $('#playButton').title = playing ? '暂停' : '播放';
+          $('#readout').classList.toggle('paused', !playing);
+          $('#statusText').textContent = playing ? 'GRAIN FIELD FLOWING' : 'GRAIN FIELD PAUSED';
+        }
+
+        function initControls() {
+          $$('input[data-control]').forEach(input => {
+            updateRange(input);
+            engine.setSetting(input.dataset.control, input.value);
+            input.addEventListener('input', () => {
+              updateRange(input);
+              engine.setSetting(input.dataset.control, input.value);
+              $$('.preset').forEach(button => button.classList.remove('active'));
+            });
+          });
+          $('#shapeSelect').addEventListener('change', event => engine.setSetting('shape', event.target.value));
+          $$('.preset').forEach(button => button.addEventListener('click', () => applyPreset(button.dataset.preset)));
+          $('#backgroundColor').addEventListener('input', event => engine.setSetting('background', event.target.value));
+        }
+
+        function initEvents() {
+          uploadCard.addEventListener('click', () => fileInput.click());
+          uploadCard.addEventListener('keydown', event => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              fileInput.click();
+            }
+          });
+          fileInput.addEventListener('change', () => readFile(fileInput.files[0]));
+
+          let dragDepth = 0;
+          window.addEventListener('dragenter', event => {
+            event.preventDefault();
+            dragDepth += 1;
+            viewport.classList.add('dragging');
+          });
+          window.addEventListener('dragleave', event => {
+            event.preventDefault();
+            dragDepth -= 1;
+            if (dragDepth <= 0) {
+              dragDepth = 0;
+              viewport.classList.remove('dragging');
+            }
+          });
+          window.addEventListener('dragover', event => event.preventDefault());
+          window.addEventListener('drop', event => {
+            event.preventDefault();
+            dragDepth = 0;
+            viewport.classList.remove('dragging');
+            readFile(event.dataTransfer.files[0]);
+          });
+
+          viewport.addEventListener('pointermove', event => {
+            const rect = canvas.getBoundingClientRect();
+            const x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            const y = 1 - ((event.clientY - rect.top) / rect.height) * 2;
+            engine.setPointer(x, y, true);
+          });
+          viewport.addEventListener('pointerleave', () => engine.setPointer(5, 5, false));
+
+          $('#restartButton').addEventListener('click', () => {
+            engine.restart();
+            showToast('流体时间已重置');
+          });
+          const toggle = () => updatePlayUi(engine.togglePlay());
+          $('#playButton').addEventListener('click', toggle);
+          $('#miniPlay').addEventListener('click', toggle);
+          $('#exportButton').addEventListener('click', async () => {
+            const blob = await engine.capture();
+            if (!blob) {
+              showToast('画面导出失败，请重试');
+              return;
+            }
+            const link = document.createElement('a');
+            link.download = `grainflow-${Date.now()}.png`;
+            link.href = URL.createObjectURL(blob);
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 1200);
+            showToast('当前画面已导出为 PNG');
+          });
+        }
+
+        try {
+          engine = new SandflowEngine(canvas, {
+            onParticles(count, candidates) {
+              $('#particleText').textContent = `${count.toLocaleString()} PARTICLES`;
+              $('#statusText').textContent = count ? 'GRAIN FIELD FLOWING' : 'NO VISIBLE SOURCE PIXELS';
+              if (!count && !candidates) showToast('没有检测到主体，请降低“背景剔除”');
+            },
+            onSource(width, height) {
+              $('#resolutionText').textContent = `${width}×${height}`;
+            },
+            onFps(fps) {
+              $('#fpsText').textContent = fps;
+            }
+          });
+
+          initControls();
+          initEvents();
+          const demo = makeDemoImage();
+          setSource(demo, demo.width, demo.height);
+        } catch (error) {
+          console.error(error);
+          $('#unsupported').style.display = 'grid';
+          $('#statusText').textContent = 'WEBGL2 UNAVAILABLE';
+        }
+      })();
+    </script>
+  </body>
+</html>
